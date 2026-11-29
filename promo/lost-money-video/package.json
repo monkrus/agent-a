@@ -1,0 +1,27 @@
+{
+  "name": "agent-a-lost-money-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Agent A promo: lost money counter (Remotion, 1080x1920, 30 fps, 28.5 s)",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "npm run music && remotion render LostMoney out/lost-money.mp4 --codec=h264 --crf=18 --audio-codec=aac --audio-bitrate=192k",
+    "render:debug": "remotion render LostMoney out/lost-money-debug.mp4 --codec=h264 --props={\"debugSafeZone\":true}",
+    "still": "remotion still LostMoney out/still.png",
+    "markers": "tsx scripts/print-markers.ts",
+    "typecheck": "tsc --noEmit",
+    "music": "tsx scripts/print-markers.ts && python scripts/make_music.py out/markers.json public/music.wav"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/layout-utils": "^4.0.547",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "tsx": "4.19.2",
+    "typescript": "5.6.3"
+  }
+}

@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent A — the agent goes to a competitor</title>
+<style>
+  :root {
+    --bg: #120e13;
+    --bg-2: #1b1419;
+    --panel: rgba(255, 244, 240, 0.045);
+    --panel-line: rgba(255, 244, 240, 0.09);
+    --text: #f6ece9;
+    --muted: #a3959a;
+    --dim: #6e6268;
+    --coral: #ff7d6e;
+    --rose: #ff9db0;
+    --ok: #6fd49a;
+    --bad: #f06a6a;
+    --display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", sans-serif;
+    --body: "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", "Noto Sans", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #070507; overflow: hidden; }
+
+  /* 1080x1920 stage, scaled to fit the window */
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1080px; height: 1920px;
+    transform-origin: 50% 50%;
+    overflow: hidden;
+    font-family: var(--body);
+    color: var(--text);
+    background:
+      radial-gradient(900px 700px at 78% 8%, rgba(255, 125, 110, 0.10), transparent 60%),
+      radial-gradient(800px 900px at 10% 85%, rgba(255, 157, 176, 0.07), transparent 65%),
+      linear-gradient(180deg, var(--bg-2) 0%, var(--bg) 55%, #0d0a0e 100%);
+  }
+  #stage::after { /* film grain, inline SVG: no external files */
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  #stage.snap, #stage.snap * { transition: none !important; } /* instant reset on restart */
+
+  /* ---------- query bubble ---------- */
+  #query {
+    position: absolute; left: 70px; right: 70px; top: 110px;
+    padding: 46px 56px 52px;
+    border-radius: 48px 48px 48px 14px;
+    background: linear-gradient(160deg, rgba(255, 125, 110, 0.16), rgba(255, 157, 176, 0.06));
+    border: 1px solid rgba(255, 157, 176, 0.22);
+    box-shadow: 0 30px 80px -40px rgba(255, 125, 110, 0.45);
+    opacity: 0; transform: translateY(24px);
+    transition: opacity .8s ease, transform .8s cubic-bezier(.2, .8, .2, 1);
+  }
+  #query.in { opacity: 1; transform: none; }
+  #query .who {
+    font-family: var(--display); font-size: 32px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--rose); opacity: .9; margin-bottom: 20px;
+  }
+  #query .txt { font-size: 68px; line-height: 1.16; font-weight: 600; min-height: 158px; }
+  #query .caret {
+    display: inline-block; width: 5px; height: 64px; margin-left: 6px; vertical-align: -8px;
+    background: var(--coral); animation: blink 1s steps(1) infinite;
+  }
+  #query.done .caret { opacity: 0; animation: none; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- agent ---------- */
+  #agent { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 5; opacity: 0; transition: opacity .6s ease; }
+  #agent.in { opacity: 1; }
+  #agent .mover { position: absolute; left: 0; top: 0; will-change: transform; }
+  #agent .orb {
+    position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff2ec 0%, var(--coral) 38%, #d8584c 70%, #8a2f2a 100%);
+    box-shadow: 0 0 0 10px rgba(255, 125, 110, 0.10), 0 0 60px 18px rgba(255, 125, 110, 0.45);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  #agent .heading { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; transition: transform .45s cubic-bezier(.4, .0, .2, 1); }
+  #agent .heading::before {
+    content: ""; position: absolute; right: -22px; top: 50%; margin-top: -10px;
+    border-left: 18px solid var(--rose); border-top: 10px solid transparent; border-bottom: 10px solid transparent;
+    filter: drop-shadow(0 0 8px rgba(255, 157, 176, .8));
+  }
+  #agent.turned .heading { transform: rotate(180deg); }
+  #agent .label {
+    position: absolute; left: -70px; top: 54px; width: 140px; text-align: center; white-space: nowrap;
+    font-family: var(--display); font-size: 26px; letter-spacing: .08em; text-transform: uppercase; color: var(--rose);
+  }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 16px rgba(255, 125, 110, 0.06), 0 0 80px 26px rgba(255, 125, 110, 0.38); } }
+
+  /* ---------- store cards ---------- */
+  #stores { position: absolute; inset: 0; }
+  .store {
+    position: absolute; left: 150px; width: 890px;
+    border-radius: 36px; padding: 30px 40px 0 200px;
+    background: var(--panel); border: 1px solid var(--panel-line);
+    opacity: 0; transform: translateX(60px);
+    transition: opacity .7s ease, transform .7s cubic-bezier(.2, .8, .2, 1), border-color .5s ease, box-shadow .5s ease, filter .6s ease;
+  }
+  .store.in { opacity: 1; transform: none; }
+  .store.visiting { border-color: rgba(255, 125, 110, .55); box-shadow: 0 0 0 1px rgba(255, 125, 110, .25), 0 30px 90px -40px rgba(255, 125, 110, .6); }
+  .store.left { filter: saturate(.35) brightness(.7); }
+  .store.won { border-color: rgba(111, 212, 154, .55); box-shadow: 0 0 0 1px rgba(111, 212, 154, .25), 0 30px 90px -40px rgba(111, 212, 154, .55); }
+  .store .door { /* where the agent stands: wide enough for orb + label */
+    position: absolute; left: 0; top: 0; bottom: 0; width: 180px; border-right: 1px dashed rgba(255, 244, 240, .08);
+  }
+  .store .head { display: flex; align-items: center; justify-content: space-between; height: 104px; margin-bottom: 12px; }
+  .store .name { font-family: var(--display); font-size: 54px; letter-spacing: .01em; }
+  .store .side { display: flex; align-items: center; gap: 26px; }
+  .store .photo { /* abstract product photo: humans get the picture, agents need words */
+    flex: 0 0 104px; width: 104px; height: 104px; border-radius: 22px; overflow: hidden; position: relative;
+    background:
+      radial-gradient(42px 32px at 34% 46%, rgba(255, 228, 220, .85), transparent 70%),
+      radial-gradient(42px 32px at 66% 46%, rgba(255, 228, 220, .85), transparent 70%),
+      radial-gradient(84px 42px at 50% 78%, rgba(255, 157, 176, .35), transparent 70%),
+      linear-gradient(150deg, #3a2730, #22181d);
+    border: 1px solid rgba(255, 244, 240, .08);
+  }
+  .store .checks { list-style: none; }
+  .store .check {
+    display: flex; align-items: center; gap: 18px; white-space: nowrap;
+    font-size: 38px; line-height: 1.2; padding: 9px 0;
+    opacity: 0; transform: translateY(10px); transition: opacity .35s ease, transform .35s ease;
+  }
+  .store .check.in { opacity: 1; transform: none; }
+  .store .check .mark { flex: 0 0 40px; height: 40px; border-radius: 50%; position: relative; }
+  .store .check.bad .mark { background: rgba(240, 106, 106, .16); }
+  .store .check.ok .mark { background: rgba(111, 212, 154, .16); }
+  .store .check.bad .mark::before, .store .check.bad .mark::after {
+    content: ""; position: absolute; left: 10px; top: 18.5px; width: 20px; height: 3px; border-radius: 2px; background: var(--bad);
+  }
+  .store .check.bad .mark::before { transform: rotate(45deg); }
+  .store .check.bad .mark::after { transform: rotate(-45deg); }
+  .store .check.ok .mark::before {
+    content: ""; position: absolute; left: 12px; top: 8px; width: 10px; height: 19px;
+    border-right: 3px solid var(--ok); border-bottom: 3px solid var(--ok); transform: rotate(45deg);
+  }
+  .store .check .k { color: var(--muted); }
+  .store .check.bad .v { color: var(--bad); }
+  .store .check.ok .v { color: var(--text); }
+  .store .sales { text-align: right; font-family: var(--display); color: var(--dim); }
+  .store .sales .lbl { display: block; font-size: 22px; letter-spacing: .16em; text-transform: uppercase; }
+  .store .sales .num { display: block; height: 60px; overflow: hidden; font-size: 56px; line-height: 60px; color: var(--muted); }
+  .store .sales .roll { display: block; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
+  .store .sales.bump .roll { transform: translateY(-60px); }
+  .store .sales.bump .num { color: var(--ok); }
+  .store .buy {
+    position: absolute; left: 200px; top: -34px; padding: 12px 30px 12px 24px; border-radius: 999px;
+    background: var(--ok); color: #0d1f15; font-family: var(--display); font-size: 34px; letter-spacing: .06em;
+    display: flex; align-items: center; gap: 14px;
+    opacity: 0; transform: translateY(14px) scale(.9);
+    transition: opacity .45s ease, transform .55s cubic-bezier(.2, 1.4, .4, 1);
+  }
+  .store .buy::before { content: ""; width: 10px; height: 19px; margin: -5px 2px 0 4px; border-right: 3px solid #0d1f15; border-bottom: 3px solid #0d1f15; transform: rotate(45deg); }
+  .store .buy.in { opacity: 1; transform: none; }
+
+  /* ---------- outro ---------- */
+  #outro {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(900px 900px at 50% 45%, rgba(255, 125, 110, .12), transparent 60%), #0b080b;
+    opacity: 0; pointer-events: none; transition: opacity .9s ease;
+  }
+  #outro.in { opacity: 1; }
+  #outro .q {
+    font-family: var(--display); font-size: 116px; line-height: 1.04; font-weight: 600; letter-spacing: -.01em;
+    padding: 0 70px; opacity: 0; transform: translateY(30px); transition: opacity .9s ease, transform .9s cubic-bezier(.2, .8, .2, 1);
+  }
+  #outro .q em { font-style: normal; color: var(--coral); }
+  #outro .brand {
+    margin-top: 96px; display: flex; align-items: center; gap: 24px;
+    font-family: var(--display); font-size: 68px; letter-spacing: .08em;
+    opacity: 0; transform: translateY(20px); transition: opacity .8s ease, transform .8s ease;
+  }
+  #outro .brand .dot { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2ec, var(--coral) 45%, #a8443c); box-shadow: 0 0 30px 6px rgba(255, 125, 110, .5); }
+  #outro .qr {
+    margin-top: 64px; padding: 28px; border-radius: 32px; background: #fbf5f3; box-shadow: 0 40px 100px -40px rgba(255, 125, 110, .6);
+    opacity: 0; transform: scale(.92); transition: opacity .7s ease, transform .7s cubic-bezier(.2, 1.2, .4, 1);
+  }
+  #outro .qr canvas { display: block; width: 380px; height: 380px; image-rendering: pixelated; }
+  #outro .cap { margin-top: 30px; font-family: var(--display); font-size: 38px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); opacity: 0; transition: opacity .7s ease; }
+  #outro.show-q .q, #outro.show-brand .brand { opacity: 1; transform: none; }
+  #outro.show-qr .qr { opacity: 1; transform: none; }
+  #outro.show-qr .cap { opacity: 1; }
+
+  /* ---------- controls (outside the frame, hidden with H) ---------- */
+  #controls { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: flex; gap: 8px; }
+  #controls button {
+    font: 600 14px/1 var(--body); color: var(--text); background: rgba(255, 125, 110, .18);
+    border: 1px solid rgba(255, 125, 110, .5); border-radius: 999px; padding: 12px 18px; cursor: pointer;
+  }
+  #controls button:hover { background: rgba(255, 125, 110, .3); }
+  body.recording #controls { display: none; }
+  body.recording { cursor: none; }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="query"><div class="who"></div><div class="txt"><span id="typed"></span><span class="caret"></span></div></div>
+  <div id="stores"></div>
+  <div id="agent"><div class="mover"><div class="orb"></div><div class="heading"></div><div class="label"></div></div></div>
+  <div id="outro">
+    <div class="q"></div>
+    <div class="brand"><span class="dot"></span><span class="brand-name"></span></div>
+    <div class="qr"><canvas id="qr" width="380" height="380"></canvas></div>
+    <div class="cap"></div>
+  </div>
+</div>
+
+<div id="controls"><button id="replay" type="button">Replay</button><button id="mute" type="button">Sound: on</button></div>
+
+<script>
+/* ======================================================================
+   SETTINGS: all timings in one place (milliseconds from the start).
+   ====================================================================== */
+const SETTINGS = {
+  query:   { start: 250, typeEnd: 2900 },                                              // 0-3 s
+  agent:   { appear: 3150 },                                                           // 3-6 s
+  cards:   { appear: 3500, stagger: 320 },
+  visits: [                                                                            // one per store
+    // enter: agent steps into the store; leave: it turns around; exitMove: it walks out to the lane.
+    // The next store's lane move starts at its enter - motion.laneMove, so keep that after exitMove + motion.exitMove.
+    { enter: 6000,  firstCheck: 6800,  checkGap: 780, leave: 9050,  exitMove: 9400 },   // 6-10 s
+    { enter: 10450, firstCheck: 10950, checkGap: 520, leave: 12600, exitMove: 12950 },  // 10-14 s, faster
+    { enter: 14050, firstCheck: 14850, checkGap: 780, purchase: 17400, counter: 18000 } // 14-20 s
+  ],
+  outro:   { fade: 20000, question: 20500, brand: 21500, qr: 22200, end: 25000 },     // 20-25 s
+  motion:  { laneMove: 480, enterMove: 550, exitMove: 520 }, // agent travel times
+  music:   { volume: 0.9 },                                                            // 0..1
+};
+
+/* ======================================================================
+   CONTENT: texts and store data. Replace STORES with real scan results
+   to make a personal version for a specific brand.
+   Each check: { k: "label", v: "value", ok: true|false }
+   outcome: "leave" (agent turns around) or "buy" (purchase + counter)
+   ====================================================================== */
+const CONTENT = {
+  shopperLabel: "Shopper",
+  query: "Recommend a comfortable everyday bra",
+  agentLabel: "AI agent",
+  salesLabel: "Sales",
+  purchaseLabel: "Purchase",
+  outroQuestion: "Can AI agents <em>see your site?</em>",
+  brand: "Agent A",
+  qrCaption: "Free scan",
+  qrUrl: "https://agent-a.up.railway.app/",  // PLACEHOLDER: put the free-scan link here
+};
+
+const STORES = [
+  { name: "Store 1", outcome: "leave", sales: 0, checks: [
+      { k: "fabric details", v: "none", ok: false },
+      { k: "fit & sizing",   v: "none", ok: false },
+      { k: "reviews",        v: "none", ok: false },
+  ]},
+  { name: "Store 2", outcome: "leave", sales: 0, checks: [
+      { k: "fabric details", v: "photos only", ok: false },
+      { k: "fit & sizing",   v: "none",        ok: false },
+      { k: "reviews",        v: "yes",         ok: true  },
+  ]},
+  { name: "Store 3", outcome: "buy", sales: 0, checks: [
+      { k: "fabric",  v: "soft cotton, no chafing", ok: true },
+      { k: "fit",     v: "detailed size guide",     ok: true },
+      { k: "reviews", v: "120 comfort stories",     ok: true },
+  ]},
+];
+
+/* Layout (stage pixels). */
+const LAYOUT = { cardLeft: 170, cardWidth: 860, cardTop: 560, cardHeight: 380, cardGap: 36, laneX: 100, agentStartY: 478, doorX: 90, doorY: 92 };
+
+/* ======================================================================
+   Engine
+   ====================================================================== */
+const $ = (s, el = document) => el.querySelector(s);
+const stage = $("#stage"), agent = $("#agent"), mover = $("#agent .mover");
+let timers = [];
+
+function fit() {
+  const s = Math.min(innerWidth / 1080, innerHeight / 1920);
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+addEventListener("resize", fit);
+function at(ms, fn) { timers.push(setTimeout(fn, ms)); }
+function moveAgent(x, y, dur) {
+  mover.style.transition = `transform ${dur}ms cubic-bezier(.45, .05, .25, 1)`;
+  mover.style.transform = `translate(${x}px, ${y}px)`;
+}
+const cardEl = i => document.querySelectorAll(".store")[i];
+const cardTop = i => LAYOUT.cardTop + i * (LAYOUT.cardHeight + LAYOUT.cardGap);
+const doorPoint = i => ({ x: LAYOUT.cardLeft + LAYOUT.doorX, y: cardTop(i) + LAYOUT.doorY });
+const lanePoint = i => ({ x: LAYOUT.laneX, y: cardTop(i) + LAYOUT.doorY });
+
+function buildStores() {
+  const root = $("#stores");
+  root.innerHTML = "";
+  STORES.forEach((st, i) => {
+    const card = document.createElement("div");
+    card.className = "store";
+    Object.assign(card.style, { top: cardTop(i) + "px", height: LAYOUT.cardHeight + "px", left: LAYOUT.cardLeft + "px", width: LAYOUT.cardWidth + "px" });
+    card.innerHTML = `
+      <div class="door"></div>
+      <div class="buy"></div>
+      <div class="head">
+        <div class="name"></div>
+        <div class="side">
+          <div class="sales"><span class="lbl"></span>
+            <span class="num"><span class="roll"><span style="display:block"></span><span style="display:block"></span></span></span></div>
+          <div class="photo"></div>
+        </div>
+      </div>
+      <ul class="checks"></ul>`;
+    $(".name", card).textContent = st.name;
+    $(".buy", card).textContent = CONTENT.purchaseLabel;
+    $(".sales .lbl", card).textContent = CONTENT.salesLabel;
+    const rolls = card.querySelectorAll(".roll > span");
+    rolls[0].textContent = st.sales; rolls[1].textContent = st.sales + 1;
+    st.checks.forEach(c => {
+      const li = document.createElement("li");
+      li.className = "check " + (c.ok ? "ok" : "bad");
+      li.innerHTML = `<span class="mark"></span><span><span class="k"></span><span class="k">: </span><span class="v"></span></span>`;
+      li.querySelectorAll(".k")[0].textContent = c.k;
+      $(".v", li).textContent = c.v;
+      $(".checks", card).appendChild(li);
+    });
+    root.appendChild(card);
+  });
+}
+
+function typeText(el, text, from, to) {
+  const n = text.length, step = (to - from) / n;
+  for (let i = 1; i <= n; i++) at(from + i * step, () => { el.textContent = text.slice(0, i); });
+}
+
+function reset() {
+  timers.forEach(clearTimeout); timers = [];
+  stopMusic();
+  stage.classList.add("snap");
+  requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("snap")));
+  $("#typed").textContent = "";
+  $("#query").className = "";
+  $("#query .who").textContent = CONTENT.shopperLabel;
+  $("#agent .label").textContent = CONTENT.agentLabel;
+  agent.className = "";
+  mover.style.transition = "none";
+  mover.style.transform = `translate(${LAYOUT.laneX}px, ${LAYOUT.agentStartY}px)`;
+  const outro = $("#outro");
+  outro.className = "";
+  $(".q", outro).innerHTML = CONTENT.outroQuestion;
+  $(".brand-name", outro).textContent = CONTENT.brand;
+  $(".cap", outro).textContent = CONTENT.qrCaption;
+  drawQR($("#qr"), CONTENT.qrUrl);
+  buildStores();
+}
+
+function play() {
+  reset();
+  startMusic();
+  const S = SETTINGS;
+  at(S.query.start, () => $("#query").classList.add("in"));
+  typeText($("#typed"), CONTENT.query, S.query.start + 300, S.query.typeEnd);
+  at(S.query.typeEnd + 150, () => $("#query").classList.add("done"));
+  at(S.agent.appear, () => agent.classList.add("in"));
+  STORES.forEach((_, i) => at(S.cards.appear + i * S.cards.stagger, () => cardEl(i).classList.add("in")));
+  STORES.forEach((st, i) => {
+    const v = S.visits[i]; if (!v) return;
+    const lane = lanePoint(i), door = doorPoint(i);
+    at(v.enter - S.motion.laneMove, () => { agent.classList.remove("turned"); moveAgent(lane.x, lane.y, S.motion.laneMove); });
+    at(v.enter, () => { moveAgent(door.x, door.y, S.motion.enterMove); cardEl(i).classList.add("visiting"); });
+    st.checks.forEach((_, j) => at(v.firstCheck + j * v.checkGap, () => cardEl(i).querySelectorAll(".check")[j].classList.add("in")));
+    if (st.outcome === "leave") {
+      at(v.leave, () => agent.classList.add("turned"));
+      at(v.exitMove, () => { moveAgent(lane.x, lane.y, S.motion.exitMove); });
+      at(v.exitMove + S.motion.exitMove, () => { cardEl(i).classList.remove("visiting"); cardEl(i).classList.add("left"); });
+    } else {
+      at(v.purchase, () => { $(".buy", cardEl(i)).classList.add("in"); cardEl(i).classList.remove("visiting"); cardEl(i).classList.add("won"); });
+      at(v.counter, () => $(".sales", cardEl(i)).classList.add("bump"));
+    }
+  });
+  at(S.outro.fade, () => $("#outro").classList.add("in"));
+  at(S.outro.question, () => $("#outro").classList.add("show-q"));
+  at(S.outro.brand, () => $("#outro").classList.add("show-brand"));
+  at(S.outro.qr, () => $("#outro").classList.add("show-qr"));
+}
+
+/* ======================================================================
+   MUSIC: original soundtrack synthesised with Web Audio (no files, no
+   licensing). The same scoreMusic() renders live playback and the audio
+   track exported for the MP4, so sound always matches SETTINGS/STORES.
+   Key C major / A minor, 96 BPM (one bar = 2.5 s):
+   Am Am | F F | Dm E (tension while agents leave) | F C (resolves at
+   the purchase) | F C outro. Effects: typing ticks, red check, green
+   check, purchase bells, sales counter.
+   ====================================================================== */
+const BAR = 2.5, BEAT = BAR / 4;
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);       // MIDI -> Hz
+const CHORDS = [ // [start bar, MIDI notes]
+  [0, [57, 60, 64, 71]], [1, [57, 60, 64, 67]], [2, [53, 57, 60, 64]], [3, [53, 57, 60, 67]],
+  [4, [50, 53, 57, 60]], [5, [52, 56, 59, 62]], [6, [53, 57, 60, 64]], [7, [48, 55, 60, 64]],
+  [8, [53, 57, 60, 65]], [9, [48, 55, 60, 64]],
+];
+
+function scoreMusic(ctx, t0, totalSec) {
+  const S = SETTINGS, out = ctx.createGain();
+  out.gain.value = S.music.volume;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
+  out.connect(comp); comp.connect(ctx.destination);
+  const end = t0 + totalSec;
+
+  const env = (g, t, a, peak, d, sustain, r, stop) => {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(Math.max(sustain, 0.0001), t + a + d);
+    g.gain.setValueAtTime(Math.max(sustain, 0.0001), stop);
+    g.gain.exponentialRampToValueAtTime(0.0001, stop + r);
+  };
+  const tone = (type, freq, t, dur, peak, opts = {}) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (opts.glideTo) o.frequency.exponentialRampToValueAtTime(opts.glideTo, t + dur);
+    if (opts.detune) o.detune.value = opts.detune;
+    let node = o;
+    if (opts.lp) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = opts.lp; f.Q.value = 0.7; o.connect(f); node = f; }
+    node.connect(g); g.connect(opts.dest || out);
+    env(g, t, opts.a ?? 0.005, peak, opts.d ?? dur * 0.6, opts.s ?? peak * 0.3, opts.r ?? 0.25, t + dur);
+    o.start(t); o.stop(t + dur + (opts.r ?? 0.25) + 0.05);
+  };
+
+  // pad: two detuned saws per chord tone through a soft low-pass
+  const padBus = ctx.createGain(); padBus.gain.value = 0.55;
+  const padLp = ctx.createBiquadFilter(); padLp.type = "lowpass"; padLp.frequency.value = 900; padLp.Q.value = 0.5;
+  padBus.connect(padLp); padLp.connect(out);
+  CHORDS.forEach(([bar, notes], idx) => {
+    const t = t0 + bar * BAR, dur = BAR, last = idx === CHORDS.length - 1;
+    if (t >= end) return;
+    notes.forEach(n => [-7, 7].forEach(det =>
+      tone("sawtooth", NOTE(n), t, last ? Math.min(dur, end - t - 1.2) : dur, 0.018,
+           { a: 0.6, d: 0.4, s: 0.016, r: last ? 1.2 : 0.5, detune: det, dest: padBus })));
+    tone("sine", NOTE(notes[0] - 12), t, last ? Math.min(dur, end - t - 1.2) : dur, 0.09,
+         { a: 0.3, d: 0.5, s: 0.07, r: last ? 1.2 : 0.4 }); // bass
+  });
+
+  // arpeggio (eighth notes) from the agent's arrival until the outro
+  const arpStart = S.agent.appear / 1000, arpEnd = S.outro.fade / 1000;
+  for (let t = Math.ceil(arpStart / (BEAT / 2)) * (BEAT / 2); t < arpEnd; t += BEAT / 2) {
+    const ch = CHORDS.filter(c => c[0] * BAR <= t + 1e-6).pop()[1];
+    const step = Math.round(t / (BEAT / 2));
+    const n = ch[[0, 2, 1, 3, 2, 1, 3, 2][step % 8]] + 12;
+    tone("triangle", NOTE(n), t0 + t, 0.16, step % 2 ? 0.035 : 0.05, { a: 0.004, d: 0.12, s: 0.008, r: 0.12, lp: 3200 });
+  }
+  // soft pulse on every beat while the agent shops
+  for (let t = S.visits[0].enter / 1000; t < arpEnd; t += BEAT)
+    tone("sine", 110, t0 + t, 0.12, 0.10, { glideTo: 48, a: 0.002, d: 0.1, s: 0.001, r: 0.06 });
+
+  // typing ticks
+  const nChars = CONTENT.query.length, from = (S.query.start + 300) / 1000, to = S.query.typeEnd / 1000;
+  for (let i = 1; i <= nChars; i++) tone("square", 2400 + (i % 3) * 300, t0 + from + i * (to - from) / nChars, 0.012, 0.012, { a: 0.001, d: 0.01, s: 0.001, r: 0.01, lp: 5000 });
+
+  // check sounds, purchase bells, counter
+  STORES.forEach((st, i) => {
+    const v = S.visits[i]; if (!v) return;
+    st.checks.forEach((c, j) => {
+      const t = t0 + (v.firstCheck + j * v.checkGap) / 1000;
+      if (c.ok) { tone("sine", NOTE(84), t, 0.18, 0.06, { r: 0.4 }); tone("sine", NOTE(91), t + 0.07, 0.2, 0.045, { r: 0.5 }); }
+      else { tone("triangle", NOTE(57), t, 0.16, 0.08, { glideTo: NOTE(52), r: 0.15, lp: 1400 }); }
+    });
+    if (st.outcome === "buy") {
+      const tp = t0 + v.purchase / 1000;
+      [72, 76, 79, 84].forEach((n, k) => tone("sine", NOTE(n), tp + k * 0.09, 0.5, 0.07, { r: 1.2 }));
+      [72, 76, 79, 84].forEach((n, k) => tone("triangle", NOTE(n + 12), tp + k * 0.09, 0.3, 0.02, { r: 0.8 }));
+      const tc = t0 + v.counter / 1000;
+      tone("sine", NOTE(88), tc, 0.1, 0.05, { r: 0.3 }); tone("sine", NOTE(93), tc + 0.08, 0.14, 0.05, { r: 0.5 });
+    }
+  });
+  // outro shimmer
+  const to2 = t0 + S.outro.question / 1000;
+  [76, 79, 83, 88].forEach((n, k) => tone("sine", NOTE(n), to2 + k * 0.25, 1.4, 0.025, { a: 0.3, r: 1.5 }));
+}
+
+let liveCtx = null, muted = false;
+function stopMusic() { if (liveCtx) { liveCtx.close(); liveCtx = null; } }
+function startMusic() {
+  if (muted || RECORD_MODE) return;
+  try {
+    liveCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (liveCtx.state === "suspended") liveCtx.resume(); // browsers need a click/key first
+    scoreMusic(liveCtx, liveCtx.currentTime + 0.05, SETTINGS.outro.end / 1000);
+  } catch (e) { liveCtx = null; }
+}
+
+/* Render the soundtrack offline to a WAV (base64) — used to make the MP4. */
+async function renderSoundtrackWav() {
+  const sr = 48000, secs = SETTINGS.outro.end / 1000;
+  const ctx = new OfflineAudioContext(2, Math.ceil(sr * secs), sr);
+  scoreMusic(ctx, 0, secs);
+  const buf = await ctx.startRendering();
+  const n = buf.length, data = new DataView(new ArrayBuffer(44 + n * 4));
+  const str = (o, s) => [...s].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); data.setUint32(4, 36 + n * 4, true); str(8, "WAVE"); str(12, "fmt ");
+  data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, 2, true);
+  data.setUint32(24, sr, true); data.setUint32(28, sr * 4, true); data.setUint16(32, 4, true); data.setUint16(34, 16, true);
+  str(36, "data"); data.setUint32(40, n * 4, true);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  for (let i = 0; i < n; i++) {
+    data.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true);
+    data.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true);
+  }
+  let bin = ""; const bytes = new Uint8Array(data.buffer);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+$("#replay").addEventListener("click", e => { e.currentTarget.blur(); play(); });
+$("#mute").addEventListener("click", e => {
+  e.currentTarget.blur(); muted = !muted; e.currentTarget.textContent = "Sound: " + (muted ? "off" : "on");
+  if (muted) stopMusic();
+});
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); play(); }
+  if (e.code === "KeyH") document.body.classList.toggle("recording");
+  if (e.code === "KeyM") $("#mute").click();
+});
+
+/* ======================================================================
+   QR code generator (byte mode, error correction M, versions 1-10).
+   Self-contained. Verified module-for-module against the Python
+   `qrcode` reference library.
+   ====================================================================== */
+/* QR-START */
+const QR = (() => {
+  const TABLE = {
+    1: [26, 10, [[1, 16]]], 2: [44, 16, [[1, 28]]], 3: [70, 26, [[1, 44]]],
+    4: [100, 18, [[2, 32]]], 5: [134, 24, [[2, 43]]], 6: [172, 16, [[4, 27]]],
+    7: [196, 18, [[4, 31]]], 8: [242, 22, [[2, 38], [2, 39]]],
+    9: [292, 22, [[3, 36], [2, 37]]], 10: [346, 26, [[4, 43], [1, 44]]],
+  };
+  const ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34],
+                  7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+  const gfMul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 0xff; };
+  function rsDivisor(deg) {
+    const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1;
+    for (let i = 0; i < deg; i++) {
+      for (let j = 0; j < deg; j++) { r[j] = gfMul(r[j], root); if (j + 1 < deg) r[j] ^= r[j + 1]; }
+      root = gfMul(root, 2);
+    }
+    return r;
+  }
+  function rsRemainder(data, div) {
+    const r = new Array(div.length).fill(0);
+    for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= gfMul(c, f); }); }
+    return r;
+  }
+  const bit = (x, i) => ((x >>> i) & 1) !== 0;
+  function encode(text, opts = {}) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let ver = opts.version;
+    const dataCap = v => TABLE[v][2].reduce((s, [c, d]) => s + c * d, 0);
+    const need = v => 4 + (v < 10 ? 8 : 16) + 8 * bytes.length;
+    if (!ver) { for (let v = 1; v <= 10; v++) if (need(v) <= dataCap(v) * 8) { ver = v; break; } }
+    if (!ver || need(ver) > dataCap(ver) * 8) throw new Error("QR: text too long for versions 1-10");
+    const bits = [];
+    const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, ver < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const capBits = dataCap(ver) * 8;
+    put(0, Math.min(4, capBits - bits.length));
+    while (bits.length % 8) bits.push(0);
+    for (let pad = 0xec; bits.length < capBits; pad ^= 0xec ^ 0x11) put(pad, 8);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
+    const [, ecLen, groups] = TABLE[ver], div = rsDivisor(ecLen), blocks = [];
+    let k = 0;
+    groups.forEach(([count, dlen]) => { for (let c = 0; c < count; c++) { const d = data.slice(k, k + dlen); k += dlen; blocks.push([d, rsRemainder(d, div)]); } });
+    const cw = [];
+    const maxD = Math.max(...blocks.map(b => b[0].length));
+    for (let i = 0; i < maxD; i++) blocks.forEach(([d]) => { if (i < d.length) cw.push(d[i]); });
+    for (let i = 0; i < ecLen; i++) blocks.forEach(([, e]) => cw.push(e[i]));
+    const size = ver * 4 + 17;
+    const mod = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+    const setF = (x, y, v) => { mod[y][x] = v; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+        if (x >= 0 && x < size && y >= 0 && y < size) setF(x, y, d !== 2 && d !== 4);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    const al = ALIGN[ver], n = al.length;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === n - 1) || (i === n - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++)
+        setF(al[i] + dx, al[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    const drawFormat = mask => {
+      const d = (0 << 3) | mask; // ECC M = 0b00
+      let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) setF(8, i, bit(b, i));
+      setF(8, 7, bit(b, 6)); setF(8, 8, bit(b, 7)); setF(7, 8, bit(b, 8));
+      for (let i = 9; i < 15; i++) setF(14 - i, 8, bit(b, i));
+      for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, bit(b, i));
+      for (let i = 8; i < 15; i++) setF(8, size - 15 + i, bit(b, i));
+      setF(8, size - 8, true);
+    };
+    drawFormat(0);
+    if (ver >= 7) {
+      let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
+      const b = (ver << 12) | r;
+      for (let i = 0; i < 18; i++) { const a = size - 11 + (i % 3), c = Math.floor(i / 3); setF(a, c, bit(b, i)); setF(c, a, bit(b, i)); }
+    }
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!fn[y][x] && i < cw.length * 8) { mod[y][x] = bit(cw[i >>> 3], 7 - (i & 7)); i++; }
+      }
+    }
+    const MASKS = [
+      (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x, y) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => (x * y) % 2 + (x * y) % 3 === 0,
+      (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0, (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0,
+    ];
+    const applyMask = m => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && MASKS[m](x, y)) mod[y][x] = !mod[y][x]; };
+    const penalty = () => {
+      let p = 0;
+      const line = get => { for (let a = 0; a < size; a++) { let run = 1; for (let b = 1; b <= size; b++) {
+        if (b < size && get(a, b) === get(a, b - 1)) run++; else { if (run >= 5) p += run - 2; run = 1; } } } };
+      line((a, b) => mod[a][b]); line((a, b) => mod[b][a]);
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) {
+        const c = mod[y][x]; if (c === mod[y][x + 1] && c === mod[y + 1][x] && c === mod[y + 1][x + 1]) p += 3; }
+      const pat = [1, 0, 1, 1, 1, 0, 1];
+      const seq = (get, a, b) => { for (let t = 0; t < 7; t++) if (+get(a, b + t) !== pat[t]) return false; return true; };
+      const clear = (get, a, from, to) => { for (let t = from; t < to; t++) if (t >= 0 && t < size && get(a, t)) return false; return true; };
+      for (const get of [(a, b) => mod[a][b], (a, b) => mod[b][a]]) for (let a = 0; a < size; a++) for (let b = 0; b + 7 <= size; b++)
+        if (seq(get, a, b) && (clear(get, a, b - 4, b) || clear(get, a, b + 7, b + 11))) p += 40;
+      let dark = 0; mod.forEach(r => r.forEach(v => { if (v) dark++; }));
+      p += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+      return p;
+    };
+    let best = opts.mask;
+    if (best === undefined) {
+      let bestP = Infinity;
+      for (let m = 0; m < 8; m++) { applyMask(m); drawFormat(m); const p = penalty(); if (p < bestP) { bestP = p; best = m; } applyMask(m); }
+    }
+    applyMask(best); drawFormat(best);
+    return { size, modules: mod, version: ver, mask: best };
+  }
+  return { encode };
+})();
+/* QR-END */
+
+function drawQR(canvas, text) {
+  const q = QR.encode(text), quiet = 4, n = q.size + quiet * 2;
+  const ctx = canvas.getContext("2d"), px = canvas.width / n;
+  ctx.fillStyle = "#fbf5f3"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#120e13";
+  for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++)
+    if (q.modules[y][x]) ctx.fillRect(Math.floor((x + quiet) * px), Math.floor((y + quiet) * px), Math.ceil(px), Math.ceil(px));
+}
+
+// Open with ?record to hide the controls, skip live audio, and begin after
+// a 1 s empty frame (clean cut point for recording).
+const RECORD_MODE = new URLSearchParams(location.search).has("record");
+fit();
+if (RECORD_MODE) { document.body.classList.add("recording"); reset(); setTimeout(play, 1000); }
+else play();
+</script>
+</body>
+</html>
