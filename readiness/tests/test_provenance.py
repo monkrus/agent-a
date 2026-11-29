@@ -44,9 +44,17 @@ def test_parse_json_wrapped_in_prose_or_fences():
     assert out["RDY-007"] == {"answer": "unknown", "evidence": ""}  # missing key
 
 
-def test_parse_garbage_is_unknown_not_crash():
+def test_parse_garbage_is_error_not_unknown():
+    """An unreadable reply must be excluded as an error, never graded as the
+    agent answering 'unknown' (that produced false FAILs on crossrope.com)."""
     out = shopper._parse_detailed("sorry, I can't help", TASKS)
-    assert all(v == {"answer": "unknown", "evidence": ""} for v in out.values())
+    assert all(v["answer"].startswith("__error__") and v["evidence"] == "" for v in out.values())
+
+
+def test_curly_apostrophe_quote_still_verified():
+    page = {"text": "Easy 60-Day Returns: We’re giving you 60 days.", "title": "", "jsonld": []}
+    ev = scorers.summarize_evidence(page, [{"answer": "60", "evidence": "Easy 60-Day Returns: We're giving you 60 days."}])
+    assert ev["groups"][0]["verified"] is True
 
 
 def test_parse_caps_quote_length():

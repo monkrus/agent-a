@@ -311,7 +311,11 @@ def _parse_detailed(raw: str, tasks: dict[str, str]) -> dict[str, dict]:
             except _json.JSONDecodeError:
                 result = None
     if not isinstance(result, dict):
-        return {cid: {"answer": "unknown", "evidence": ""} for cid in tasks}
+        # Unreadable model reply: an error, NOT the agent saying "unknown".
+        # Counting it as "unknown" turned one bad parse into false FAILs on
+        # every check (seen on crossrope.com: 9/10 correct, 1 all-"unknown").
+        return {cid: {"answer": "__error__: unparseable model reply", "evidence": ""}
+                for cid in tasks}
     out = {}
     for cid in tasks:
         v = result.get(cid, "unknown")

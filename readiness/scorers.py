@@ -1910,6 +1910,10 @@ def _squash(s: str) -> str:
     s = _html.unescape(str(s or "")).replace(" ", " ").lower()
     s = s.strip().strip("\"'“”‘’").strip()
     s = re.sub(r"^(\.\.\.|…)|(\.\.\.|…)$", "", s)
+    # Typographic variants: the model often copies ’ as ' and – as - (seen on
+    # crossrope.com: "We’re giving you 60 days" was wrongly marked unverified).
+    s = s.translate(str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"',
+                                   "–": "-", "—": "-", "…": "..."}))
     return re.sub(r"\s+", "", s)
 
 
