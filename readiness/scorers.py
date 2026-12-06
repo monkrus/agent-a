@@ -1924,9 +1924,13 @@ def _provenance_sources(page: dict) -> dict[str, str]:
         jsonld = _json.dumps(page.get("jsonld", []), ensure_ascii=False, default=str)
     except (TypeError, ValueError):
         jsonld = ""
+    # The agent is shown a compact product summary and price meta tags, so a
+    # quote copied from those must verify too (both derive from the page).
+    from shopper import _product_summary
+    meta = " ".join(f"{k}={v}" for k, v in (page.get("meta") or {}).items())
     return {
         "page_text": _squash(page.get("text", "") or ""),
-        "structured_data": _squash(jsonld),
+        "structured_data": _squash(jsonld + " " + _product_summary(page) + " " + meta),
         "title": _squash(page.get("title", "") or ""),
     }
 

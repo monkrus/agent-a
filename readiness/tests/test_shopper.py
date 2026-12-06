@@ -156,7 +156,7 @@ class TestPageBlob:
     def test_jsonld_content_included(self):
         page = _product_page()
         blob = _page_blob(page)
-        assert "STRUCTURED_DATA (JSON-LD):" in blob
+        assert "PRODUCT DATA (from the page's structured data):" in blob
         assert "29.99" in blob
         assert "InStock" in blob
 
@@ -165,9 +165,17 @@ class TestPageBlob:
         blob = _page_blob(page)
         assert "STRUCTURED_DATA" not in blob
 
-    def test_jsonld_capped_at_1500(self):
+    def test_jsonld_size_bounded(self):
+        # Product data is summarised (description capped), so a huge field
+        # can't crowd out the price or blow up the prompt.
         big_jsonld = [{"@type": "Product", "description": "x" * 3000}]
         page = _page(jsonld=big_jsonld)
+        blob = _page_blob(page)
+        assert "PRODUCT DATA (from the page's structured data):" in blob
+        assert blob.count("x") <= 500
+
+    def test_non_product_jsonld_still_capped_at_1500(self):
+        page = _page(jsonld=[{"@type": "Organization", "description": "x" * 3000}])
         blob = _page_blob(page)
         assert "STRUCTURED_DATA (JSON-LD):" in blob
         assert blob.count("x") <= 1500

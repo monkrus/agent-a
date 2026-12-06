@@ -26,15 +26,150 @@ import re
 _PAGE_BLOB_LIMIT = 60000  # hard cap on page content sent to the model
 
 
-def _page_blob(page: dict, limit: int = 6000) -> str:
-    """Compact text the agent 'sees'. Mirrors what a text-mode agent gets.
+_SUMMARY_LIMIT = 3000   # compact product data
+_TEXT_LIMIT = 6000      # page-text excerpt
 
-    The total output is hard-capped at _PAGE_BLOB_LIMIT chars to prevent
-    excessive token usage from huge pages.
+
+def _short(v, n=300):
+    s = v if isinstance(v, str) else (v.get("name") if isinstance(v, dict) else v)
+    s = "" if s is None else str(s)
+    return s if len(s) <= n else s[:n] + "..."
+
+
+def _offer_summary(off: dict) -> dict:
+    out = {k: off[k] for k in ("name", "sku", "price", "priceCurrency", "lowPrice", "highPrice") if off.get(k) is not None}
+    if off.get("availability"):
+        out["availability"] = str(off["availability"]).rsplit("/", 1)[-1]
+    sd = off.get("shippingDetails")
+    sd = sd[0] if isinstance(sd, list) and sd else sd
+    if isinstance(sd, dict):
+        rate = sd.get("shippingRate") or {}
+        ship = {}
+        if isinstance(rate, dict) and rate.get("value") is not None:
+            ship["rate"] = f"{rate.get('value')} {rate.get('currency', '')}".strip()
+        dt = sd.get("deliveryTime") or {}
+        if isinstance(dt, dict):
+            for part in ("handlingTime", "transitTime"):
+                q = dt.get(part)
+                if isinstance(q, dict):
+                    ship[part] = f"{q.get('minValue', '?')}-{q.get('maxValue', '?')} {q.get('unitCode', 'days')}"
+        if ship:
+            out["shipping"] = ship
+    rp = off.get("hasMerchantReturnPolicy")
+    rp = rp[0] if isinstance(rp, list) and rp else rp
+    if isinstance(rp, dict):
+        out["returnPolicy"] = {k: str(rp[k]).rsplit("/", 1)[-1] for k in
+                               ("merchantReturnDays", "returnPolicyCategory", "returnFees") if rp.get(k) is not None}
+    return out
+
+
+def _product_summary(page: dict) -> str:
+    """Compact, review-free summary of the page's Product structured data.
+
+    Real product JSON-LD often carries long review lists BEFORE the offers
+    (cozey.ca: price at char ~19,000 of ~24,000). A head-truncated dump hid
+    the price from the agent; this keeps the fields a shopper needs.
     """
     import json as _json
+    objects = list(_flatten_jsonld(page.get("jsonld", [])))
+    prod = next((o for o in objects if "product" in _types_lower(o)), None)
+    group = next((o for o in objects if "productgroup" in _types_lower(o)), None)
+    src = prod or group
+    if not src:
+        return ""
+    s = {}
+    for k in ("name", "sku", "brand", "color", "material", "width", "height", "depth", "weight"):
+        if src.get(k) is not None:
+            s[k] = _short(src[k], 120)
+    if src.get("description"):
+        s["description"] = _short(src["description"], 400)
+    ar = src.get("aggregateRating")
+    if isinstance(ar, dict):
+        s["rating"] = {k: ar[k] for k in ("ratingValue", "reviewCount", "ratingCount") if k in ar}
+    props = src.get("additionalProperty")
+    if isinstance(props, list):
+        s["properties"] = {_short(p.get("name"), 60): _short(p.get("value"), 80)
+                           for p in props[:12] if isinstance(p, dict) and p.get("name")}
+    offers = src.get("offers")
+    offers = offers if isinstance(offers, list) else [offers] if offers else []
+    flat = []
+    for off in offers:
+        if isinstance(off, dict):
+            flat.append(off)
+            nested = off.get("offers")
+            if isinstance(nested, list):
+                flat.extend(o for o in nested if isinstance(o, dict))
+    if flat:
+        s["offers"] = [_offer_summary(o) for o in flat[:20]]
+    variants = (group or {}).get("hasVariant") or []
+    variants = variants if isinstance(variants, list) else [variants]
+    if variants:
+        vs = []
+        for v in variants[:20]:
+            if not isinstance(v, dict):
+                continue
+            off = _extract_offer(v) or {}
+            vs.append({"name": _short(v.get("name"), 80), **_offer_summary(off)})
+        s["variants"] = vs
+        if len(variants) > 20:
+            s["variantCount"] = len(variants)
+    out = _json.dumps(s, ensure_ascii=False, default=str)
+    return out if len(out) <= _SUMMARY_LIMIT else out[:_SUMMARY_LIMIT] + "..."
+
+
+_PRICE_RE = re.compile(r"[$€£¥]\s?\d|\d[\d,.]*\s?(?:USD|CAD|EUR|GBP|AUD|NZD)\b", re.I)
+_SHOP_WORDS = re.compile(r"in stock|out of stock|sold out|add to (?:cart|bag)|buy now|ship|deliver|"
+                         r"return|refund|exchange|warrant|size|dimension|material|fabric", re.I)
+
+
+def _text_excerpt(text: str, title: str = "", limit: int = _TEXT_LIMIT) -> str:
+    """Page text the agent reads. Short pages: all of it. Long pages: the top
+    of the page plus windows around prices, the product name and shopping
+    words (stock, shipping, returns...), in page order, instead of just the
+    first `limit` chars (wigiwama.com: price at char ~22,000 was never seen)."""
+    if len(text) <= limit:
+        return text
+    spans = [(0, 1200, 0)]  # (start, end, priority): lower = more important
+    for m in _PRICE_RE.finditer(text):
+        spans.append((m.start() - 260, m.end() + 220, 1))
+    name = (title or "").split("|")[0].split("–")[0].split(" - ")[0].strip()
+    if len(name) >= 4:
+        for m in re.finditer(re.escape(name[:60]), text, re.I):
+            spans.append((m.start() - 150, m.end() + 300, 2))
+    for m in _SHOP_WORDS.finditer(text):
+        spans.append((m.start() - 200, m.end() + 220, 3))
+    chosen, budget = [], limit
+    for start, end, _p in sorted(spans, key=lambda s: (s[2], s[0])):
+        start, end = max(0, start), min(len(text), end)
+        overlap = sum(max(0, min(end, e) - max(start, s)) for s, e in chosen)
+        cost = (end - start) - overlap
+        if cost <= 0:
+            continue
+        if cost > budget:
+            break
+        chosen.append((start, end))
+        budget -= cost
+    chosen.sort()
+    merged = []
+    for s, e in chosen:
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return " … ".join(text[s:e] for s, e in merged)
+
+
+def _page_blob(page: dict, limit: int = _TEXT_LIMIT) -> str:
+    """Compact text the agent 'sees': URL, title, a summary of the product's
+    structured data (price/stock/shipping/returns/variants, no review dumps),
+    price meta tags, and a page-text excerpt that keeps the shopping-relevant
+    parts of long pages. Hard-capped at _PAGE_BLOB_LIMIT chars."""
+    import json as _json
     parts = [f"URL: {page.get('url','')}", f"TITLE: {page.get('title','')}"]
-    if page.get("jsonld"):
+    summary = _product_summary(page)
+    if summary:
+        parts.append(f"PRODUCT DATA (from the page's structured data):\n{summary}")
+    elif page.get("jsonld"):
         try:
             jsonld_str = _json.dumps(page["jsonld"], indent=None, default=str)
             if len(jsonld_str) > 1500:
@@ -42,7 +177,11 @@ def _page_blob(page: dict, limit: int = 6000) -> str:
             parts.append(f"STRUCTURED_DATA (JSON-LD):\n{jsonld_str}")
         except (TypeError, ValueError):
             parts.append("STRUCTURED_DATA: present (could not serialize)")
-    parts.append("PAGE TEXT:\n" + (page.get("text", "") or "")[:limit])
+    meta = {k: v for k, v in (page.get("meta") or {}).items()
+            if any(w in k for w in ("price", "availability", "currency"))}
+    if meta:
+        parts.append("PRICE META TAGS: " + "; ".join(f"{k}={v}" for k, v in meta.items()))
+    parts.append("PAGE TEXT:\n" + _text_excerpt(page.get("text", "") or "", page.get("title", ""), limit))
     blob = "\n".join(parts)
     # Escape any literal closing delimiter to prevent delimiter injection
     blob = blob.replace("</page_content>", "&lt;/page_content&gt;")
