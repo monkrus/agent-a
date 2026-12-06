@@ -66,3 +66,41 @@ def test_views_counted_per_link(client):
     paths = [r[0] for r in conn.execute("SELECT path FROM page_views")]
     conn.close()
     assert f"/p/{pid}" in paths
+
+
+def _upload(client):
+    return client.post("/admin/presentations", data=DECK, headers=AUTH).get_json()["id"]
+
+
+def test_alias_serves_deck(client):
+    pid = _upload(client)
+    r = client.put(f"/admin/presentations/{pid}/alias", json={"alias": "Acme"}, headers=AUTH)
+    assert r.status_code == 200 and r.get_json()["url"].endswith("/presentation/acme")
+    v = client.get("/presentation/acme")
+    assert v.status_code == 200 and b"<h1>Deck</h1>" in v.data
+    assert "noindex" in v.headers["X-Robots-Tag"]
+    assert client.get(f"/p/{pid}").status_code == 200  # long link still works
+
+
+def test_alias_requires_admin(client):
+    pid = _upload(client)
+    assert client.put(f"/admin/presentations/{pid}/alias", json={"alias": "acme"}).status_code == 404
+    assert client.get("/presentation/acme").status_code == 404
+
+
+@pytest.mark.parametrize("bad", ["a", "has space", "../x", "a" * 41, "dot.name"])
+def test_alias_bad_names(client, bad):
+    pid = _upload(client)
+    assert client.put(f"/admin/presentations/{pid}/alias", json={"alias": bad},
+                      headers=AUTH).status_code == 400
+
+
+def test_unknown_alias_404(client):
+    assert client.get("/presentation/nothing-here").status_code == 404
+
+
+def test_alias_delete(client):
+    pid = _upload(client)
+    client.put(f"/admin/presentations/{pid}/alias", json={"alias": "acme"}, headers=AUTH)
+    assert client.delete(f"/admin/presentations/{pid}/alias", headers=AUTH).status_code == 200
+    assert client.get("/presentation/acme").status_code == 404

@@ -2045,6 +2045,7 @@ _TRACKED_ENDPOINTS = {
     "index", "agency_landing", "results", "share", "share_trace",
     "leaderboard_page", "sample_report", "agent_traffic_page", "vision_report",
     "agency_register", "agency_login", "agency_dashboard", "presentation",
+    "presentation_alias",
 }
 _BOT_UA = _re.compile(
     r"bot|crawl|spider|slurp|curl|wget|python|monitor|uptime|headless|werkzeug"
@@ -2084,7 +2085,7 @@ def _record_page_view(response):
             return response
         day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
         # Presentations are counted per link, so you can see when a client opens theirs.
-        path = request.path if request.endpoint == "presentation" else (
+        path = request.path if request.endpoint in ("presentation", "presentation_alias") else (
             request.url_rule.rule if request.url_rule else request.path)
         vid = hashlib.sha256(
             f"{day}|{app.secret_key}|{request.remote_addr}|{ua}".encode()
@@ -2198,8 +2199,22 @@ def _presentation_path(pid: str):
     return pathlib.Path(p) if p else None
 
 
-@app.route("/p/<pid>")
-def presentation(pid):
+_PRES_ALIAS = __import__("re").compile(r"[a-z0-9][a-z0-9-]{1,39}")
+
+
+def _aliases_file():
+    return PRESENTATIONS_DIR / "aliases.json"
+
+
+def _load_aliases() -> dict:
+    try:
+        data = json.loads(_aliases_file().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _serve_presentation(pid):
     path = _presentation_path(pid)
     if not path or not path.is_file():
         abort(404)
@@ -2209,6 +2224,48 @@ def presentation(pid):
     resp.headers["Referrer-Policy"] = "no-referrer"
     resp.headers["Cache-Control"] = "private, max-age=300"
     return resp
+
+
+@app.route("/p/<pid>")
+def presentation(pid):
+    return _serve_presentation(pid)
+
+
+@app.route("/presentation/<alias>")
+def presentation_alias(alias):
+    """Readable name for a deck (e.g. /presentation/acme). Aliases live in
+    persistent storage, set via the admin API, so client names never enter the repo."""
+    if not _PRES_ALIAS.fullmatch(alias):
+        abort(404)
+    pid = _load_aliases().get(alias)
+    if not isinstance(pid, str):
+        abort(404)
+    return _serve_presentation(pid)
+
+
+@app.route("/admin/presentations/<pid>/alias", methods=["PUT", "DELETE"])
+def set_presentation_alias(pid):
+    """PUT {"alias": "name"} to point /presentation/name at this deck; DELETE removes it."""
+    if not _admin_bearer_ok():
+        abort(404)
+    path = _presentation_path(pid)
+    if not path or not path.is_file():
+        abort(404)
+    aliases = _load_aliases()
+    if request.method == "DELETE":
+        aliases = {a: p for a, p in aliases.items() if p != pid}
+        alias = None
+    else:
+        alias = ((request.get_json(silent=True) or {}).get("alias") or "").strip().lower()
+        if not _PRES_ALIAS.fullmatch(alias):
+            return jsonify(error="alias must be 2-40 chars: a-z, 0-9, hyphen"), 400
+        aliases[alias] = pid
+    PRESENTATIONS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = _aliases_file().with_suffix(".tmp")
+    tmp.write_text(json.dumps(aliases, indent=1), encoding="utf-8")
+    tmp.replace(_aliases_file())
+    url = request.host_url.rstrip("/") + url_for("presentation_alias", alias=alias) if alias else None
+    return jsonify(id=pid, alias=alias, url=url)
 
 
 @app.route("/admin/presentations", methods=["POST"])
