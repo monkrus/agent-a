@@ -2044,7 +2044,7 @@ import re as _re
 _TRACKED_ENDPOINTS = {
     "index", "agency_landing", "results", "share", "share_trace",
     "leaderboard_page", "sample_report", "agent_traffic_page", "vision_report",
-    "agency_register", "agency_login", "agency_dashboard",
+    "agency_register", "agency_login", "agency_dashboard", "presentation",
 }
 _BOT_UA = _re.compile(
     r"bot|crawl|spider|slurp|curl|wget|python|monitor|uptime|headless|werkzeug"
@@ -2083,7 +2083,9 @@ def _record_page_view(response):
                 or not ua or _BOT_UA.search(ua)):
             return response
         day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-        path = request.url_rule.rule if request.url_rule else request.path
+        # Presentations are counted per link, so you can see when a client opens theirs.
+        path = request.path if request.endpoint == "presentation" else (
+            request.url_rule.rule if request.url_rule else request.path)
         vid = hashlib.sha256(
             f"{day}|{app.secret_key}|{request.remote_addr}|{ua}".encode()
         ).hexdigest()[:16]
@@ -2170,6 +2172,68 @@ th{background:#f5f5f5}.n{text-align:right}</style>
 {% for r, v in s.referrers %}<tr><td>{{ r }}</td><td class="n">{{ v }}</td></tr>
 {% else %}<tr><td colspan="2">No external referrers yet.</td></tr>{% endfor %}</table>
 """
+
+
+# ---------------------------------------------------------------------------
+# Private presentations: unlisted pages served from persistent storage.
+# Client decks are uploaded here at runtime (admin token), never committed,
+# so client data stays out of the public repo.
+# ---------------------------------------------------------------------------
+PRESENTATIONS_DIR = SCANS_DIR / "presentations"
+_PRES_ID = __import__("re").compile(r"[A-Za-z0-9_-]{16,64}")
+
+
+def _admin_bearer_ok() -> bool:
+    import hmac
+    expected = os.environ.get("ADMIN_TOKEN", "").strip()
+    sent = request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    return bool(expected) and bool(sent) and hmac.compare_digest(sent.encode(), expected.encode())
+
+
+def _presentation_path(pid: str):
+    from werkzeug.utils import safe_join
+    if not _PRES_ID.fullmatch(pid or ""):
+        return None
+    p = safe_join(str(PRESENTATIONS_DIR), f"{pid}.html")
+    return pathlib.Path(p) if p else None
+
+
+@app.route("/p/<pid>")
+def presentation(pid):
+    path = _presentation_path(pid)
+    if not path or not path.is_file():
+        abort(404)
+    resp = app.make_response(path.read_bytes())
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+@app.route("/admin/presentations", methods=["POST"])
+def upload_presentation():
+    """Upload an HTML deck. Bearer ADMIN_TOKEN. Returns its unlisted URL."""
+    if not _admin_bearer_ok():
+        abort(404)
+    body = request.get_data()
+    if not body or b"<html" not in body[:2000].lower():
+        return jsonify(error="expected an HTML document in the request body"), 400
+    PRESENTATIONS_DIR.mkdir(parents=True, exist_ok=True)
+    pid = secrets.token_urlsafe(16)
+    _presentation_path(pid).write_bytes(body)
+    return jsonify(id=pid, url=request.host_url.rstrip("/") + url_for("presentation", pid=pid)), 201
+
+
+@app.route("/admin/presentations/<pid>", methods=["DELETE"])
+def delete_presentation(pid):
+    if not _admin_bearer_ok():
+        abort(404)
+    path = _presentation_path(pid)
+    if not path or not path.is_file():
+        abort(404)
+    path.unlink()
+    return jsonify(deleted=pid)
 
 
 @app.route("/admin/stats")
