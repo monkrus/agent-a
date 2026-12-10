@@ -1168,7 +1168,11 @@ def static_ucp_consistency(page):
         return "UNKNOWN", "The store's UCP endpoint rate-limited our request (HTTP 429), so we couldn't compare."
     if st == "error":
         err = up.get("error") or {}
-        code = (err.get("data") or {}).get("code") or err.get("message") or "unknown error"
+        data = err.get("data")
+        # MCP error "data" is an object on some errors ({"code": ...}) and a
+        # plain string on others (Shopify signature errors, observed live).
+        code = ((data.get("code") if isinstance(data, dict) else data)
+                or err.get("message") or "unknown error")
         return "UNKNOWN", f"The store's UCP endpoint returned an error ({code}), so we couldn't compare."
     if st == "not_found":
         qs = ", ".join(up.get("queries") or [])

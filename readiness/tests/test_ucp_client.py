@@ -249,3 +249,18 @@ class TestLookup:
         r = ucp_client.lookup_for_page({"ucp_profile": self.PROFILE, "jsonld": []},
                                        "https://shop.example/products/a")
         assert r["status"] == "rate_limited"
+
+
+class TestErrorShapes:
+    def test_string_error_data(self):
+        """Shopify signature errors put a plain string in error.data (live, Dec 2026)."""
+        up = {"status": "error", "error": {"code": -32000, "message": "AuthenticationFailed",
+                                           "data": "HTTP signature error: signature_invalid"}}
+        v, d = scorers.static_ucp_consistency(_page(ucp=up))
+        assert v == "UNKNOWN" and "signature_invalid" in d
+
+    def test_dict_error_data(self):
+        up = {"status": "error", "error": {"message": "UCP discovery failed",
+                                           "data": {"code": "profile_unreachable"}}}
+        v, d = scorers.static_ucp_consistency(_page(ucp=up))
+        assert v == "UNKNOWN" and "profile_unreachable" in d
