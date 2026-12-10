@@ -1017,6 +1017,36 @@ def static_dns_aid(page):
     return "FAIL", "No DNS-AID TXT record found at _ai subdomain."
 
 
+# UCP = Universal Commerce Protocol; ACP = Agentic Commerce Protocol.
+# Abbreviations need word boundaries — bare 3-char substrings match ordinary
+# words (e.g. "MacPherson" -> "acp", "UCPVC" -> "ucp").
+_UCP_RE = re.compile(r"\bucp\b|universal[\s_-]+commerce[\s_-]+protocol", re.I)
+_ACP_RE = re.compile(r"\bacp\b|agentic[\s_-]+commerce[\s_-]+protocol", re.I)
+
+
+def mentions_ucp(text: str) -> bool:
+    return bool(text) and bool(_UCP_RE.search(text))
+
+
+def mentions_acp(text: str) -> bool:
+    return bool(text) and bool(_ACP_RE.search(text))
+
+
+def is_ucp_profile(profile) -> bool:
+    """True if a /.well-known/ucp response is a UCP discovery profile, not just
+    any JSON a catch-all route happens to return.
+
+    Spec (ucp.dev 2026-08-25 overview): "A profile document is a JSON object
+    with a required `ucp` member" and "`ucp.version`, `ucp.services`, and
+    `ucp.payment_handlers` are required". We require ucp.version and
+    ucp.services; payment_handlers is not required so older-version profiles
+    still count."""
+    if not isinstance(profile, dict):
+        return False
+    ucp = profile.get("ucp")
+    return isinstance(ucp, dict) and "version" in ucp and "services" in ucp
+
+
 def static_agent_skills(page):
     """RDY-041: Agent Skills / WebMCP discovery in HTML or llms.txt."""
     html = (page.get("html", "") or "").lower()
@@ -1028,12 +1058,14 @@ def static_agent_skills(page):
         signals.append("Agent Skills")
     if any(s in combined for s in ("webmcp", "web-mcp", "web_mcp")):
         signals.append("WebMCP")
-    # UCP/ACP: require word boundaries — bare 3-char substrings match
-    # ordinary words (e.g. "MacPherson" -> "acp", "UCPVC" -> "ucp")
-    if re.search(r'\bucp\b', combined) or "unified-commerce-protocol" in combined:
-        signals.append("UCP")
-    if re.search(r'\bacp\b', combined) or "agent-commerce-protocol" in combined:
-        signals.append("ACP")
+    # UCP: a live discovery profile at /.well-known/ucp is the strong signal;
+    # a mere mention in HTML/llms.txt is the weak one.
+    if is_ucp_profile(page.get("ucp_profile")):
+        signals.append("UCP profile at /.well-known/ucp")
+    elif mentions_ucp(combined):
+        signals.append("UCP (mentioned, endpoint not verified)")
+    if mentions_acp(combined):
+        signals.append("ACP (mentioned)")
 
     # Also check for .well-known/skills or similar
     mcp = page.get("mcp_json")

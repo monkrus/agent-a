@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import re
 
+from scorers import is_ucp_profile, mentions_acp, mentions_ucp
+
 
 # ---- Agent user-agents we look for in robots.txt --------------------------
 KNOWN_AGENTS = {
@@ -159,14 +161,14 @@ def _analyze_llms_txt(page: dict, content: str | None) -> dict:
         return result
 
     cl = content.lower()
-    if "ucp" in cl or "universal commerce protocol" in cl:
+    if mentions_ucp(cl):
         result["protocols"].append("UCP (Universal Commerce Protocol)")
     if "shop.app/skill" in cl or "shop skill" in cl:
         result["protocols"].append("Shop Skill (Shopify agent checkout)")
-    if "mcp" in cl or "model context protocol" in cl:
+    if re.search(r"\bmcp\b", cl) or "model context protocol" in cl:
         result["protocols"].append("MCP (Model Context Protocol)")
-    if "acp" in cl or "agent commerce protocol" in cl:
-        result["protocols"].append("ACP (Agent Commerce Protocol)")
+    if mentions_acp(cl):
+        result["protocols"].append("ACP (Agentic Commerce Protocol)")
 
     if "search_catalog" in cl or "product search" in cl:
         result["features"].append("Catalog search for agents")
@@ -231,13 +233,20 @@ def _detect_agent_commerce(page: dict, llms_txt_content: str | None) -> list[dic
     protocols = []
     html = (page.get("html", "") or "").lower()
 
-    # Check for UCP endpoint
-    if "/.well-known/ucp" in html or (llms_txt_content and "/.well-known/ucp" in llms_txt_content):
+    # UCP: only call it active if /.well-known/ucp actually served a profile.
+    if is_ucp_profile(page.get("ucp_profile")):
         protocols.append({
             "protocol": "UCP",
             "name": "Universal Commerce Protocol",
             "status": "active",
-            "detail": "Agent checkout via UCP endpoint",
+            "detail": "UCP discovery profile served at /.well-known/ucp",
+        })
+    elif "/.well-known/ucp" in html or (llms_txt_content and "/.well-known/ucp" in llms_txt_content.lower()):
+        protocols.append({
+            "protocol": "UCP",
+            "name": "Universal Commerce Protocol",
+            "status": "referenced",
+            "detail": "/.well-known/ucp is referenced but did not serve a UCP profile",
         })
 
     # Check for Shop Pay / Shop Skill
@@ -358,9 +367,14 @@ def _build_summary(intel: dict) -> list[str]:
             points.append("llms.txt present (basic agent guidance)")
 
     commerce = intel.get("agent_commerce", [])
-    if commerce:
-        names = ", ".join(c["protocol"] for c in commerce)
+    active = [c for c in commerce if c.get("status") == "active"]
+    if active:
+        names = ", ".join(c["protocol"] for c in active)
         points.append(f"Agent commerce enabled: {names}")
+    referenced = [c for c in commerce if c.get("status") == "referenced"]
+    if referenced:
+        names = ", ".join(c["protocol"] for c in referenced)
+        points.append(f"Agent commerce referenced but not verified: {names}")
 
     ap = intel.get("agent_protocols", [])
     if ap:

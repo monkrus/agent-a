@@ -103,7 +103,9 @@
         {% for proto in data.intel.agent_commerce %}
         <div class="intel-card-inner">
           <strong>{{ proto.name }}</strong> &mdash;
-          {% if proto.protocol == 'UCP' %}
+          {% if proto.protocol == 'UCP' and proto.status == 'referenced' %}
+            Your site points to a UCP endpoint at /.well-known/ucp, but it did not return a UCP profile when we checked, so agents can't use it yet.
+          {% elif proto.protocol == 'UCP' %}
             AI agents can search your catalog, add to cart, and check out automatically. This is the newest standard for agent-driven commerce.
           {% elif proto.protocol == 'Shop Pay' %}
             Shopify's built-in agent checkout is active. Agents can complete purchases through Shop Pay without scraping your site.
