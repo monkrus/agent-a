@@ -3483,6 +3483,43 @@ def agency_api_key(agency):
     return jsonify({"api_key": agency["api_key"]})
 
 
+# UCP platform profile. Shopify's UCP endpoints fetch the calling agent's
+# profile (meta.ucp-agent.profile) before answering catalog calls. Read-only:
+# only catalog search/lookup are advertised, no cart or checkout.
+_UCP_SPEC = "https://ucp.dev/2026-08-25/specification"
+UCP_PLATFORM_PROFILE = {
+    "ucp": {
+        "version": "2026-08-25",
+        "services": {
+            "dev.ucp.shopping": [{
+                "version": "2026-08-25",
+                "spec": f"{_UCP_SPEC}/overview/",
+                "transport": "mcp",
+                "schema": "https://ucp.dev/2026-08-25/services/shopping/mcp.openrpc.json",
+            }],
+        },
+        "capabilities": {
+            "dev.ucp.shopping.catalog.search": [{
+                "version": "2026-08-25",
+                "spec": f"{_UCP_SPEC}/shopping/catalog/",
+            }],
+            "dev.ucp.shopping.catalog.lookup": [{
+                "version": "2026-08-25",
+                "spec": f"{_UCP_SPEC}/shopping/catalog/",
+            }],
+        },
+        "payment_handlers": {},
+    }
+}
+
+
+@app.route("/.well-known/ucp")
+def ucp_platform_profile():
+    resp = jsonify(UCP_PLATFORM_PROFILE)
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1", port=5000)
 else:

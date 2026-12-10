@@ -146,3 +146,22 @@ class TestAcpDiscovery:
             {"html": "", "ucp_profile": None, "acp_discovery": None}, None)
             if p["protocol"] == "ACP"]
         assert r == []
+
+
+# ---- agent-a's own UCP platform profile (/.well-known/ucp) -----------------
+
+class TestOwnPlatformProfile:
+    def test_served_and_spec_shaped(self):
+        import app as appmod
+        r = appmod.app.test_client().get("/.well-known/ucp")
+        assert r.status_code == 200
+        doc = r.get_json()
+        assert scorers.is_ucp_profile(doc)
+        # spec: payment_handlers is required, MUST be present even when empty
+        assert doc["ucp"]["payment_handlers"] == {}
+
+    def test_read_only_capabilities(self):
+        import app as appmod
+        caps = appmod.UCP_PLATFORM_PROFILE["ucp"]["capabilities"]
+        assert set(caps) == {"dev.ucp.shopping.catalog.search",
+                             "dev.ucp.shopping.catalog.lookup"}
