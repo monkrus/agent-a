@@ -100,3 +100,49 @@ class TestIntelAgentCommerce:
 
     def test_nothing_detected(self):
         assert self._ucp({"html": "<p>hi</p>", "ucp_profile": None}) == []
+
+
+# ---- ACP discovery (/.well-known/acp.json) ---------------------------------
+
+# Shape of the "Minimal Response (Direct Seller)" example in the ACP repo's
+# rfcs/rfc.discovery.md.
+ACP_MINIMAL = {
+    "protocol": {"name": "acp", "version": "2025-09-29",
+                 "supported_versions": ["2025-09-29"]},
+    "api_base_url": "https://merchant.example.com/api",
+    "transports": ["rest"],
+    "capabilities": {"services": ["checkout"]},
+}
+
+
+class TestAcpDiscovery:
+    def test_discovery_doc_passes(self):
+        v, d = scorers.static_agent_skills(_page(acp_discovery=ACP_MINIMAL))
+        assert v == "PASS"
+        assert "/.well-known/acp.json" in d
+
+    def test_wrong_protocol_name_ignored(self):
+        doc = dict(ACP_MINIMAL, protocol={"name": "ucp", "version": "x"})
+        v, _ = scorers.static_agent_skills(_page(acp_discovery=doc))
+        assert v == "FAIL"
+
+    def test_missing_api_base_url_ignored(self):
+        doc = {k: v for k, v in ACP_MINIMAL.items() if k != "api_base_url"}
+        v, _ = scorers.static_agent_skills(_page(acp_discovery=doc))
+        assert v == "FAIL"
+
+    def test_mention_only_is_not_verified(self):
+        _, d = scorers.static_agent_skills(_page(html="<p>We support ACP.</p>"))
+        assert "ACP (mentioned, endpoint not verified)" in d
+
+    def test_intel_active(self):
+        r = [p for p in intel._detect_agent_commerce(
+            {"html": "", "ucp_profile": None, "acp_discovery": ACP_MINIMAL}, None)
+            if p["protocol"] == "ACP"]
+        assert r and r[0]["status"] == "active"
+
+    def test_intel_absent(self):
+        r = [p for p in intel._detect_agent_commerce(
+            {"html": "", "ucp_profile": None, "acp_discovery": None}, None)
+            if p["protocol"] == "ACP"]
+        assert r == []

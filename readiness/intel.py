@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-from scorers import is_ucp_profile, mentions_acp, mentions_ucp
+from scorers import is_acp_discovery, is_ucp_profile, mentions_acp, mentions_ucp
 
 
 # ---- Agent user-agents we look for in robots.txt --------------------------
@@ -247,6 +247,15 @@ def _detect_agent_commerce(page: dict, llms_txt_content: str | None) -> list[dic
             "name": "Universal Commerce Protocol",
             "status": "referenced",
             "detail": "/.well-known/ucp is referenced but did not serve a UCP profile",
+        })
+
+    # ACP: only active if /.well-known/acp.json served a discovery document.
+    if is_acp_discovery(page.get("acp_discovery")):
+        protocols.append({
+            "protocol": "ACP",
+            "name": "Agentic Commerce Protocol",
+            "status": "active",
+            "detail": "ACP discovery document served at /.well-known/acp.json",
         })
 
     # Check for Shop Pay / Shop Skill

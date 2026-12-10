@@ -1047,6 +1047,19 @@ def is_ucp_profile(profile) -> bool:
     return isinstance(ucp, dict) and "version" in ucp and "services" in ucp
 
 
+def is_acp_discovery(doc) -> bool:
+    """True if a /.well-known/acp.json response is an ACP discovery document.
+
+    ACP repo (agentic-commerce-protocol, rfcs/rfc.discovery.md; added in the
+    2026-04-17 changelog): the document has a `protocol` object whose `name`
+    is "acp", plus a required `api_base_url`."""
+    if not isinstance(doc, dict):
+        return False
+    proto = doc.get("protocol")
+    return (isinstance(proto, dict) and str(proto.get("name", "")).lower() == "acp"
+            and "api_base_url" in doc)
+
+
 def static_agent_skills(page):
     """RDY-041: Agent Skills / WebMCP discovery in HTML or llms.txt."""
     html = (page.get("html", "") or "").lower()
@@ -1064,8 +1077,10 @@ def static_agent_skills(page):
         signals.append("UCP profile at /.well-known/ucp")
     elif mentions_ucp(combined):
         signals.append("UCP (mentioned, endpoint not verified)")
-    if mentions_acp(combined):
-        signals.append("ACP (mentioned)")
+    if is_acp_discovery(page.get("acp_discovery")):
+        signals.append("ACP discovery at /.well-known/acp.json")
+    elif mentions_acp(combined):
+        signals.append("ACP (mentioned, endpoint not verified)")
 
     # Also check for .well-known/skills or similar
     mcp = page.get("mcp_json")

@@ -448,7 +448,7 @@ checks:
     category: agent-protocol
     title: AI agents can interact with your store programmatically
     detect: agent_skills
-    expect: Site serves a UCP (Universal Commerce Protocol) profile at /.well-known/ucp, or references Agent Skills, WebMCP, UCP, or ACP (Agentic Commerce Protocol) for structured agent commerce.
+    expect: Site serves a UCP (Universal Commerce Protocol) profile at /.well-known/ucp or an ACP (Agentic Commerce Protocol) discovery document at /.well-known/acp.json, or references Agent Skills, WebMCP, UCP, or ACP for structured agent commerce.
     fail_if: No agent commerce protocol signals — agents have no structured way to interact beyond HTML.
     weight: 1
     severity_if_fail: low

@@ -448,7 +448,7 @@ def fetch(target: str, timeout: int = 30) -> dict:
                     "sitemap_xml": None, "mcp_json": None,
                     "oauth_discovery": None, "markdown_negotiation": None,
                     "agent_verification": None, "a2a_agent_card": None,
-                    "ucp_profile": None,
+                    "ucp_profile": None, "acp_discovery": None,
                     "auth_md": None, "link_headers": None, "dns_aid": None,
                     "cart_rate_test": None, "admin_exposure": None,
                     "fetch_time_ms": None,
@@ -488,6 +488,7 @@ def fetch(target: str, timeout: int = 30) -> dict:
                 page["agent_verification"] = _get_json(urljoin(origin, "/.well-known/agent-verification"), timeout)
                 page["a2a_agent_card"] = _get_json(urljoin(origin, "/.well-known/agent.json"), timeout)
                 page["ucp_profile"] = _get_json(urljoin(origin, "/.well-known/ucp"), timeout)
+                page["acp_discovery"] = _get_json(urljoin(origin, "/.well-known/acp.json"), timeout)
                 page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
                 page["link_headers"] = _probe_link_headers(target, timeout)
                 page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)
@@ -534,6 +535,7 @@ def fetch(target: str, timeout: int = 30) -> dict:
         page["agent_verification"] = _get_json(urljoin(origin, "/.well-known/agent-verification"), timeout)
         page["a2a_agent_card"] = _get_json(urljoin(origin, "/.well-known/agent.json"), timeout)
         page["ucp_profile"] = _get_json(urljoin(origin, "/.well-known/ucp"), timeout)
+        page["acp_discovery"] = _get_json(urljoin(origin, "/.well-known/acp.json"), timeout)
         page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
         page["link_headers"] = _probe_link_headers(target, timeout)
         page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)
@@ -603,6 +605,7 @@ def fetch(target: str, timeout: int = 30) -> dict:
         page["agent_verification"] = None
         page["a2a_agent_card"] = None
         page["ucp_profile"] = None
+        page["acp_discovery"] = None
         page["auth_md"] = None
         page["link_headers"] = None
         page["dns_aid"] = None
