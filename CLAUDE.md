@@ -66,7 +66,7 @@ readiness/
   shopper.py           Simulated shopping agent (mock or anthropic backend)
   scorers.py           Static probes + shopper grading
   intel.py             Agent intelligence: platform, chat agents, commerce protocols
-  ucp_client.py        UCP agent profile, RFC 9421 request signing, catalog lookup (RDY-048)
+  ucp_client.py        UCP agent profile, RFC 9421 request signing, catalog lookup + store-agent questions (RDY-048/049)
   fixes.py             Fix recipe stub (full recipes in agent-a-private)
   batch.py             Batch scan CLI (python -m readiness.batch targets.txt)
   leaderboard.py       Leaderboard export (python -m readiness.leaderboard)
@@ -80,14 +80,14 @@ readiness/
 
 ## The six check categories
 
-Every check maps to one category of agent readiness (43 checks total: 33 static + 5 shopper + 5 browser):
+Every check maps to one category of agent readiness (44 checks total: 34 static + 5 shopper + 5 browser):
 
 1. **Data** — can agents read and find the page? (JSON-LD, price in HTML, llms.txt, robots.txt, policy, JS ratio, sitemap, contradictory availability)
 2. **Extraction** — can agents extract correctly? (shopper simulation, N runs, pass rates — price, availability, product name, return window, shipping)
 3. **Interaction** — can agents act on the page? (ATC semantics, variant selectors, browser flows, checkout, guest checkout, cart API, x402 wallet)
 4. **Security & Trust** — is the page safe from agent manipulation? (prompt injection, UGC injection, cart rate limiting, checkout bot challenge, admin exposure)
 5. **Resilience** — does the page hold up under agent traffic? (page load time, multi-UA agent blocking)
-6. **Protocol Discovery** — does the site advertise agent capabilities? (MCP, OAuth, markdown negotiation, A2A, Auth.md, Link headers, DNS-AID, Agent Skills/WebMCP/UCP/ACP, UCP-vs-page consistency)
+6. **Protocol Discovery** — does the site advertise agent capabilities? (MCP, OAuth, markdown negotiation, A2A, Auth.md, Link headers, DNS-AID, Agent Skills/WebMCP/UCP/ACP, UCP-vs-page consistency, store agent answers)
 
 ## Check IDs and conventions
 
@@ -119,7 +119,7 @@ Every check maps to one category of agent readiness (43 checks total: 33 static 
 - `ADMIN_TOKEN` — enables the private stats page `/admin/stats?token=...` (visitors, referrers, free-scan leads); the route 404s when unset
 - `UCP_SIGNING_KEY` — EC P-256 private key (PKCS8 PEM, newlines may be escaped as `\n`) used to sign UCP requests (RFC 9421). Its public JWK is published in the agent profile at `/ucp/agent-profile.json`. Unset = unsigned requests. Lives in `.env` / Railway only
 - `UCP_AGENT_PROFILE_URL` — public URL of that profile (default `https://agent-a.up.railway.app/ucp/agent-profile.json`); stores fetch it before answering catalog calls
-- `UCP_COMPARE` — `1` enables RDY-048's live UCP catalog lookup during scans (default off → RDY-048 is UNKNOWN). Read Shopify's API terms (§2.3: no systematic/automated data collection) before enabling for batch scans
+- `UCP_COMPARE` — `1` enables RDY-048's live UCP catalog lookup and RDY-049's store-agent questions during scans (default off → both UNKNOWN). Batch scans and the app's seed worker never run them. Read Shopify's API terms (§2.3: no systematic/automated data collection) before enabling for batch scans
 
 ## Known gaps and gotchas
 

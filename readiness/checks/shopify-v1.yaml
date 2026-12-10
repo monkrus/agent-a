@@ -130,7 +130,7 @@ checks:
     detect: image_alt_text
     expect: All product images have non-empty, descriptive alt attributes that convey what the image shows.
     fail_if: Product images are missing alt text or have generic/empty alt attributes — AI agents cannot see images and rely on alt text.
-    weight: 2
+    weight: 1
     severity_if_fail: medium
     fix: Add descriptive alt text to all product images. AI agents cannot see images — alt text is how they understand what your product looks like.
 
@@ -328,7 +328,7 @@ checks:
     detect: sitemap_xml
     expect: A valid sitemap.xml exists at the site root, ideally listing product URLs.
     fail_if: No sitemap.xml found — agents cannot discover the product catalog programmatically.
-    weight: 2
+    weight: 1
     severity_if_fail: medium
     fix: Add a sitemap.xml that includes product page URLs so agents and crawlers can discover your catalog.
 
@@ -465,6 +465,17 @@ checks:
     weight: 2
     severity_if_fail: high
     fix: Make the product data agents receive through UCP match the product page — check the product's title, price and inventory settings in your store admin, then rescan.
+
+  - id: RDY-049
+    type: static
+    category: agent-protocol
+    title: Your store's own AI agent answers shoppers' questions correctly
+    detect: vendor_agent_answers
+    expect: When a shopper's AI agent asks the store's agent (UCP ask_business) about returns and US shipping, the answers agree with the store's return and shipping pages.
+    fail_if: The store's agent states a different return window or a shipping price not on the site, or says it doesn't know something the site states.
+    weight: 2
+    severity_if_fail: high
+    fix: Make sure your return and shipping details are in your store's policies (Settings > Policies), not only on custom pages or banners, then rescan.
 
   - id: RDY-042
     type: static

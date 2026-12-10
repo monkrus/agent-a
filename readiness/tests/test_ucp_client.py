@@ -301,3 +301,113 @@ class TestResultShapes:
             {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"products\": []}"}]}}))
         r = ucp_client.call_tool("https://s.example/mcp", "search_catalog", {})
         assert r["result"] == {"products": []}
+
+
+# ---- RDY-049: the store's own agent vs. its pages ---------------------------
+
+def _ask_page(returns_ans, shipping_ans, ret_text="", ship_text="", page_text=""):
+    site = {"returns": [{"url": "https://s.example/policies/refund-policy", "text": ret_text}] if ret_text else [],
+            "shipping": [{"url": "https://s.example/pages/shipping", "text": ship_text}] if ship_text else [],
+            "http": {}}
+    return {"text": page_text, "ucp_ask": {
+        "status": "ok", "signed": True, "endpoint": "https://s.myshopify.com/api/ucp/mcp",
+        "answers": {"returns": returns_ans, "shipping": shipping_ans}, "site": site}}
+
+
+# Answer wording as observed live (Dec 2026)
+RET_30 = "Merchandise may be returned for a refund or exchange within 30 days of delivery."
+SHIP_UNKNOWN = "The store's information does not specify U.S. shipping costs or delivery times."
+SITE_RET = "Merchandise may be returned for refund or exchange within 30 days of delivery."
+SITE_SHIP = "Free Shipping 5-8 business days once processed. Standard ($8) 3-5 business days once processed."
+
+
+class TestRdy049:
+    def test_agent_doesnt_know_but_site_does_fails(self):
+        v, d = scorers.static_vendor_agent_answers(_ask_page(RET_30, SHIP_UNKNOWN, SITE_RET, SITE_SHIP))
+        assert v == "FAIL"
+        assert "does not specify" in d and "5-8 business days" in d
+        assert "Matched: return window 30 days" in d
+
+    def test_all_consistent_passes(self):
+        v, d = scorers.static_vendor_agent_answers(_ask_page(
+            RET_30, "Standard shipping is $8 and takes 3-5 business days.", SITE_RET, SITE_SHIP))
+        assert v == "PASS" and "$8.00" in d
+
+    def test_wrong_return_window_fails(self):
+        v, d = scorers.static_vendor_agent_answers(_ask_page(
+            "You can return items within 14 days.", "", SITE_RET))
+        assert v == "FAIL" and "14 days" in d and "30" in d
+
+    def test_unsupported_shipping_price_fails(self):
+        v, d = scorers.static_vendor_agent_answers(_ask_page(
+            RET_30, "Standard shipping costs $12.", SITE_RET, SITE_SHIP))
+        assert v == "FAIL" and "$12.00" in d
+
+    def test_banner_evidence_is_labelled(self):
+        banner = "Free Shipping on Domestic Orders $75+ Sign Up for Email"
+        v, d = scorers.static_vendor_agent_answers(_ask_page(
+            RET_30, SHIP_UNKNOWN, SITE_RET, ship_text=banner, page_text=banner))
+        assert v == "FAIL"
+        assert "your site's banner says \"Free Shipping on Domestic Orders $75+\"" in d
+
+    def test_pages_blocked_is_unknown(self):
+        p = _ask_page(RET_30, SHIP_UNKNOWN)
+        p["ucp_ask"]["site"]["http"] = {"https://s.example/policies/refund-policy": 429}
+        v, d = scorers.static_vendor_agent_answers(p)
+        assert v == "UNKNOWN" and "429" in d
+
+    def test_nothing_comparable_is_unknown(self):
+        v, _ = scorers.static_vendor_agent_answers(_ask_page(
+            "We have a generous policy.", "Ships quickly.", "Contact us.", "Questions? Email us."))
+        assert v == "UNKNOWN"
+
+    @pytest.mark.parametrize("status", ["disabled", "no_ucp", "rate_limited", "error"])
+    def test_non_ok_states_unknown(self, status):
+        v, _ = scorers.static_vendor_agent_answers({"ucp_ask": {"status": status}})
+        assert v == "UNKNOWN"
+
+
+class TestAskForPage:
+    PROFILE = TestLookup.PROFILE
+
+    def test_disabled_by_default(self, monkeypatch):
+        monkeypatch.delenv("UCP_COMPARE", raising=False)
+        assert ucp_client.ask_for_page({})["status"] == "disabled"
+
+    def test_collects_both_answers(self, monkeypatch, no_key):
+        monkeypatch.setenv("UCP_COMPARE", "1")
+        asked = []
+
+        def fake(endpoint, name, arguments, timeout=20):
+            asked.append((name, arguments["ask"]["query"]))
+            return {"http": 200, "error": None, "result": {"answer": {"plain": "ans " + str(len(asked))}}}
+        monkeypatch.setattr(ucp_client, "call_tool", fake)
+        r = ucp_client.ask_for_page({"ucp_profile": self.PROFILE})
+        assert r["status"] == "ok" and r["answers"] == {"returns": "ans 1", "shipping": "ans 2"}
+        assert all(n == "ask_business" for n, _ in asked)
+
+    def test_tool_not_found_is_error(self, monkeypatch, no_key):
+        monkeypatch.setenv("UCP_COMPARE", "1")
+        monkeypatch.setattr(ucp_client, "call_tool", lambda *a, **k: {
+            "http": 200, "result": None,
+            "error": {"code": -32602, "message": "Invalid params", "data": "Tool not found: ask_business"}})
+        r = ucp_client.ask_for_page({"ucp_profile": self.PROFILE})
+        assert r["status"] == "error"
+        v, d = scorers.static_vendor_agent_answers({"ucp_ask": r})
+        assert v == "UNKNOWN" and "Tool not found" in d
+
+
+class TestPolicyPageDiscovery:
+    def test_login_return_to_not_a_returns_page(self, monkeypatch):
+        import fetch
+        got = []
+
+        class R:
+            status_code = 404
+            text = ""
+        monkeypatch.setattr(fetch, "_safe_get", lambda url, **k: (got.append(url), R())[1])
+        page = {"links": [("/customer_authentication/login?return_to=%2Fproducts%2Fx", "Log in"),
+                          ("/pages/shipping", "Shipping"), ("/pages/returns", "Returns")]}
+        fetch._policy_texts(page, "https://s.example/products/x", 5)
+        assert not any("login" in u for u in got)
+        assert "https://s.example/pages/shipping" in got and "https://s.example/pages/returns" in got

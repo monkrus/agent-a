@@ -203,6 +203,35 @@ def call_tool(endpoint: str, name: str, arguments: dict, timeout: int = 20) -> d
     return out
 
 
+ASK_QUESTIONS = {
+    "returns": "What is your return policy? How many days do I have to return an item?",
+    "shipping": "How much does standard shipping cost in the US and how long does it take?",
+}
+
+
+def ask_for_page(page: dict, timeout: int = 60) -> dict:
+    """RDY-049: ask the store's own agent (UCP ask_business) the policy
+    questions a shopper's agent would ask. Returns {"status": ...}; status is
+    one of disabled, no_ucp, rate_limited, error, ok."""
+    if not compare_enabled():
+        return {"status": "disabled"}
+    endpoint = mcp_endpoint(page.get("ucp_profile"))
+    if not endpoint:
+        return {"status": "no_ucp"}
+    signed = _private_key() is not None
+    answers = {}
+    for key, question in ASK_QUESTIONS.items():
+        res = call_tool(endpoint, "ask_business", {"ask": {"query": question}}, timeout)
+        if res["http"] == 429:
+            return {"status": "rate_limited", "endpoint": endpoint, "signed": signed}
+        if res["error"] or not res["result"]:
+            return {"status": "error", "endpoint": endpoint, "signed": signed,
+                    "http": res["http"], "error": res["error"]}
+        answers[key] = ((res["result"].get("answer") or {}).get("plain") or "").strip()
+    return {"status": "ok", "endpoint": endpoint, "signed": signed,
+            "questions": dict(ASK_QUESTIONS), "answers": answers}
+
+
 def mcp_endpoint(ucp_profile) -> str | None:
     try:
         for svc in ucp_profile["ucp"]["services"]["dev.ucp.shopping"]:

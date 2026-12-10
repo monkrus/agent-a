@@ -452,6 +452,7 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
                     "oauth_discovery": None, "markdown_negotiation": None,
                     "agent_verification": None, "a2a_agent_card": None,
                     "ucp_profile": None, "acp_discovery": None, "ucp_product": None,
+                    "ucp_ask": None,
                     "auth_md": None, "link_headers": None, "dns_aid": None,
                     "cart_rate_test": None, "admin_exposure": None,
                     "fetch_time_ms": None,
@@ -494,6 +495,8 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
                 _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
                 page["ucp_product"] = (_ucp_lookup(page, final_url) if ucp_lookup
                                      else {"status": "disabled"})
+                page["ucp_ask"] = (_ucp_ask(page, final_url, timeout) if ucp_lookup
+                                   else {"status": "disabled"})
                 page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
                 page["link_headers"] = _probe_link_headers(target, timeout)
                 page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)
@@ -525,6 +528,10 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
         probe = _probe_as_agent(target, timeout)
         page["agent_probe_status"] = probe["status"]
         page["agent_probe_detail"] = probe
+        # RDY-049: load the return/shipping pages BEFORE the probe burst below;
+        # fetched after it, rate-limited stores answer 429 (seen on rothys.com).
+        if ucp_lookup and _ucp_compare_enabled():
+            page["_policy_texts"] = _policy_texts(page, final_url, timeout)
         llms_txt = _get_text(urljoin(origin, "/llms.txt"), timeout)
         page["llms_txt"] = llms_txt is not None
         page["llms_txt_content"] = llms_txt
@@ -543,6 +550,8 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
         _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
         page["ucp_product"] = (_ucp_lookup(page, final_url) if ucp_lookup
                                      else {"status": "disabled"})
+        page["ucp_ask"] = (_ucp_ask(page, final_url, timeout) if ucp_lookup
+                           else {"status": "disabled"})
         page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
         page["link_headers"] = _probe_link_headers(target, timeout)
         page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)
@@ -614,6 +623,7 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
         page["ucp_profile"] = None
         page["acp_discovery"] = None
         page["ucp_product"] = None
+        page["ucp_ask"] = None
         page["auth_md"] = None
         page["link_headers"] = None
         page["dns_aid"] = None
@@ -923,6 +933,84 @@ def _ucp_lookup(page: dict, target_url: str) -> dict | None:
         import ucp_client
         return ucp_client.lookup_for_page(page, target_url)
     except Exception as e:  # never let the optional lookup break a scan
+        return {"status": "error", "error": {"message": str(e)[:200]}}
+
+
+def _policy_texts(page: dict, base_url: str, timeout: int) -> dict:
+    """Visible text of the store's return and shipping pages (RDY-049).
+
+    Shopify's standard /policies/ pages first, then up to two same-site pages
+    linked from the scanned page whose URL or link text mentions shipping /
+    returns (e.g. Rothy's rates live on /pages/shipping, not the policy)."""
+    origin = f"{urlparse(base_url).scheme}://{urlparse(base_url).netloc}"
+    cands = {"returns": ["/policies/refund-policy"],
+             "shipping": ["/policies/shipping-policy"]}
+    for href, anchor in page.get("links", []) or []:
+        raw = (href or "").lower()
+        if raw.startswith(("mailto:", "tel:", "#", "javascript:")):
+            continue
+        # match on the path only: query strings like ?return_to=... on login
+        # links aren't return policies (observed on rothys.com)
+        h, a = urlparse(raw).path, (anchor or "").lower()
+        if "/policies/" in h or any(x in h for x in ("login", "account", "customer_auth", "/cart", "/search")):
+            continue
+        if "shipping" in h or "delivery" in h or "shipping" in a:
+            cands["shipping"].append(href)
+        elif "return" in h or "refund" in h or "return" in a or "refund" in a:
+            cands["returns"].append(href)
+    out = {"returns": [], "shipping": [], "http": {}}
+    for kind, urls in cands.items():
+        seen = set()
+        for u in urls:
+            full = urljoin(origin + "/", u).split("#")[0]
+            if urlparse(full).netloc != urlparse(origin).netloc or full in seen:
+                continue
+            seen.add(full)
+            if len(seen) > 3:
+                break
+            status, html = 0, None
+            for attempt in range(2):        # one retry: our own probe burst can trip a 429
+                try:
+                    r = _safe_get(full, timeout=timeout,
+                                  headers={"User-Agent": "agent-a-readiness-scanner/0.1 (+contact)"})
+                    status = r.status_code
+                    html = r.text if status == 200 else None
+                except Exception:
+                    status = 0
+                if status != 429 or attempt:
+                    break
+                time.sleep(3)
+            out["http"][full] = status
+            if not html:
+                continue
+            parsed = _parse_html(html, full)
+            if re.search(r"\b404\b|not found", parsed.get("title") or "", re.I):
+                continue
+            text = parsed.get("text") or ""
+            if text:
+                out[kind].append({"url": full, "text": text[:40000]})
+    return out
+
+
+def _ucp_compare_enabled() -> bool:
+    try:
+        import ucp_client
+        return ucp_client.compare_enabled()
+    except Exception:
+        return False
+
+
+def _ucp_ask(page: dict, target_url: str, timeout: int) -> dict | None:
+    """RDY-049: ask the store's own agent policy questions, and collect the
+    site's policy pages to check the answers against."""
+    try:
+        import ucp_client
+        res = ucp_client.ask_for_page(page, timeout=max(timeout, 60))
+        if res.get("status") == "ok":
+            res["site"] = page.pop("_policy_texts", None) or _policy_texts(page, target_url, timeout)
+        page.pop("_policy_texts", None)
+        return res
+    except Exception as e:  # never let the optional check break a scan
         return {"status": "error", "error": {"message": str(e)[:200]}}
 
 

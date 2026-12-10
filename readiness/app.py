@@ -332,6 +332,7 @@ IMPACT_TEXTS = {
     "RDY-040": "AI agents can't discover your store's capabilities via DNS. This emerging standard lets agents find you before they even visit your site.",
     "RDY-041": "No structured commerce protocols detected. AI agents that want to interact with your store beyond HTML have no way in.",
     "RDY-048": "AI agents that shop through your store's UCP catalog see different product data than your page shows — they may quote the wrong price or stock status.",
+    "RDY-049": "When a shopper's AI agent asks your store's own agent about returns or shipping, it gets an answer that leaves out or contradicts what your site says.",
     "RDY-042": "Your reviews or Q&A section contains text that could manipulate AI agents — potentially redirecting customers to competitors.",
     "RDY-043": "Your cart API has no rate limiting. Malicious bots could manipulate your inventory by adding thousands of items to carts.",
     "RDY-044": "Your checkout has no bot protection. Automated agents could complete fraudulent purchases without any challenge.",
@@ -782,7 +783,7 @@ JOURNEY_STAGES = [
      {"RDY-016", "RDY-042", "RDY-043", "RDY-044", "RDY-045"}),
     ("future", "Future-proofing — AI commerce protocols",
      {"RDY-034", "RDY-035", "RDY-036", "RDY-037", "RDY-038",
-      "RDY-039", "RDY-040", "RDY-041", "RDY-048"}),
+      "RDY-039", "RDY-040", "RDY-041", "RDY-048", "RDY-049"}),
 ]
 
 def _check_journey_stage(check_id):
@@ -802,7 +803,7 @@ LAYER_CHECKS = {
                     "RDY-020", "RDY-021", "RDY-022", "RDY-023", "RDY-032"},
     "security":    {"RDY-016", "RDY-042", "RDY-043", "RDY-044", "RDY-045"},
     "protocols":   {"RDY-034", "RDY-035", "RDY-036", "RDY-037", "RDY-038",
-                    "RDY-039", "RDY-040", "RDY-041", "RDY-048"},
+                    "RDY-039", "RDY-040", "RDY-041", "RDY-048", "RDY-049"},
 }
 
 def _check_layer(check_id):

@@ -1235,6 +1235,158 @@ def static_ucp_consistency(page):
     return "UNKNOWN", "Found the product in UCP, but the page has no product data (JSON-LD) to compare against."
 
 
+# ---- STORE AGENT ANSWERS (RDY-049) ------------------------------------------
+
+# Phrases a store agent uses when it has no answer. Seen live (Rothy's,
+# Dec 2026): "The store's information does not specify U.S. shipping costs".
+_AGENT_UNKNOWN_RE = re.compile(
+    r"\b(?:does not|doesn't|do not|don't|did not|didn't)\s+(?:specify|mention|include|provide|list|state|have)"
+    r"|\bnot\s+(?:specified|provided|available|listed|stated|mentioned)"
+    r"|\bno\s+(?:information|details|specific|shipping (?:rates|costs|times))"
+    r"|\b(?:unable|not able) to (?:find|determine|confirm|locate)"
+    r"|\bcould(?:n't| not) (?:find|determine|locate)", re.I)
+_DAYS_RE = re.compile(r"\b(\d{1,3})(?:\s*|-)(?:calendar\s+|business\s+)?days?\b", re.I)
+_RETURN_DAYS_RE = re.compile(
+    r"(?:within|up to|for|have|after)\s+(\d{1,3})\s*(?:calendar\s+|business\s+)?days"
+    r"|\b(\d{1,3})[- ]day\s+(?:return|refund|exchange|money)", re.I)
+_MONEY_RE = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{2})?)")
+_SHIP_INFO_RE = re.compile(
+    r"free\s+(?:standard\s+)?shipping(?:\s+on\s+[^.$]{0,40}?\$\s?\d[\d,]*\+?|\s+(?:over|above)\s+\$\s?\d[\d,]*\+?)?"
+    r"|\$\s?\d[\d,]*(?:\.\d{2})?[^.]{0,60}?shipping"
+    r"|shipping[^.]{0,60}?\$\s?\d|\d+\s*(?:-|to|–)\s*\d+\s+business\s+days", re.I)
+
+
+def _money_set(text: str) -> set[float]:
+    out = set()
+    for m in _MONEY_RE.findall(text or ""):
+        try:
+            out.add(round(float(m.replace(",", "")), 2))
+        except ValueError:
+            pass
+    return out
+
+
+def _site_return_days(texts) -> set[int]:
+    days = set()
+    for t in texts:
+        for a, b in _RETURN_DAYS_RE.findall(t or ""):
+            v = int(a or b)
+            if 0 < v <= 365:
+                days.add(v)
+    return days
+
+
+def static_vendor_agent_answers(page):
+    """RDY-049: does the store's own AI agent (UCP ask_business) answer
+    return and shipping questions consistently with the store's pages?
+
+    Deterministic: compares return-window day counts and dollar amounts, and
+    flags "I don't know" answers when the site does state the answer. Every
+    finding quotes the agent's words and the page it was checked against."""
+    ua = page.get("ucp_ask")
+    if ua is None:
+        return "UNKNOWN", "Store-agent check not run (local file mode)."
+    st = ua.get("status")
+    if st == "disabled":
+        return "UNKNOWN", "Store-agent check is not enabled on this scanner."
+    if st == "no_ucp":
+        return "UNKNOWN", "The store doesn't publish a UCP endpoint, so there's no store agent to ask (see RDY-041)."
+    if st == "rate_limited":
+        return "UNKNOWN", "The store's UCP endpoint rate-limited our request (HTTP 429), so we couldn't ask its agent."
+    if st == "error":
+        err = ua.get("error") or {}
+        data = err.get("data")
+        code = ((data.get("code") if isinstance(data, dict) else data)
+                or err.get("message") or "unknown error")
+        return "UNKNOWN", f"The store's agent couldn't be asked ({code})."
+    if st != "ok":
+        return "UNKNOWN", f"Store-agent check status: {st}."
+
+    answers = ua.get("answers") or {}
+    site = ua.get("site") or {}
+    ret_pages = site.get("returns") or []
+    ship_pages = site.get("shipping") or []
+    if not ret_pages and not ship_pages:
+        codes = sorted({c for c in (site.get("http") or {}).values()})
+        if any(c in (0, 429, 503) for c in codes):
+            return "UNKNOWN", ("Asked your store's agent, but your return/shipping pages didn't "
+                               f"load (HTTP {', '.join(str(c) for c in codes)} — rate limit or bot "
+                               "protection), so we couldn't check its answers.")
+        return "UNKNOWN", "Asked your store's agent, but found no return or shipping pages to check its answers against."
+    fails, oks = [], []
+
+    def quote(s):
+        s = re.sub(r"\s+", " ", s or "").strip()
+        return s if len(s) <= 160 else s[:157] + "..."
+
+    # Returns: compare the return window in days
+    a_ret = answers.get("returns") or ""
+    site_days = _site_return_days(p["text"] for p in ret_pages)
+    a_days = [int(d) for d in _DAYS_RE.findall(a_ret) if 0 < int(d) <= 365]
+    if a_days and site_days:
+        if a_days[0] in site_days:
+            oks.append(f"return window {a_days[0]} days")
+        else:
+            src = ", ".join(p["url"] for p in ret_pages)
+            fails.append(f"returns: the store's agent said \"{quote(a_ret)}\" but "
+                         f"{src} states {', '.join(str(d) for d in sorted(site_days))} days")
+    elif not a_days and site_days and _AGENT_UNKNOWN_RE.search(a_ret):
+        src = next(p["url"] for p in ret_pages if _site_return_days([p["text"]]))
+        fails.append(f"returns: the store's agent said \"{quote(a_ret)}\" but {src} "
+                     f"states a {sorted(site_days)[0]}-day window")
+
+    # Shipping: "doesn't know" vs. site info; dollar amounts must exist on site
+    a_ship = answers.get("shipping") or ""
+    # Evidence: prefer matches carrying prices or delivery times over bare
+    # "free shipping" (often a site-wide promo banner); quote verbatim page
+    # text from the match onward.
+    # Text that's also on the scanned product page is site-wide chrome
+    # (banner/nav): still a real statement, but ranked below page content and
+    # labelled as such.
+    chrome = re.sub(r"\s+", " ", page.get("text") or "").lower()
+    ship_hits = []
+    for p in ship_pages:
+        t = p["text"] or ""
+        for m in _SHIP_INFO_RE.finditer(t):
+            core = re.sub(r"\s+", " ", m.group(0)).strip()
+            tail = re.match(r"[^.!?]{0,80}[.!?]", t[m.end():])   # finish the sentence if short
+            snippet = re.sub(r"\s+", " ", core + (tail.group(0) if tail else "")).strip()
+            in_chrome = core.lower() in chrome
+            score = ((2 if "$" in snippet else 0) + (2 if "business day" in snippet.lower() else 0)
+                     - (3 if in_chrome else 0))
+            ship_hits.append((score, p["url"], snippet, in_chrome))
+    ship_hits.sort(key=lambda h: -h[0])
+    a_money = _money_set(a_ship)
+    site_money = set()
+    for p in ship_pages:
+        site_money |= _money_set(p["text"])
+    if _AGENT_UNKNOWN_RE.search(a_ship) and not a_money and ship_hits:
+        _, url, snippet, in_chrome = ship_hits[0]
+        where_said = "your site's banner says" if in_chrome else f"{url} says"
+        fails.append(f"shipping: the store's agent said \"{quote(a_ship)}\" but "
+                     f"{where_said} \"{quote(snippet)}\"")
+    elif a_money and ship_pages:
+        unsupported = sorted(a_money - site_money)
+        if unsupported:
+            fails.append(f"shipping: the store's agent quoted "
+                         f"{', '.join('$%.2f' % v for v in unsupported)} (\"{quote(a_ship)}\"), "
+                         f"which doesn't appear on the shipping pages we checked "
+                         f"({', '.join(p['url'] for p in ship_pages)})")
+        else:
+            oks.append("shipping amounts " + ", ".join("$%.2f" % v for v in sorted(a_money)))
+
+    how = "signed request" if ua.get("signed") else "unsigned request"
+    where = f" (Asked via {how} to {ua.get('endpoint')}.)"
+    if fails:
+        matched = f" Matched: {', '.join(oks)}." if oks else ""
+        return "FAIL", ("AI agents asking your store's own agent get answers that leave out or "
+                        "contradict what your site says: " + "; ".join(fails) + "." + matched + where)
+    if oks:
+        return "PASS", "Your store's agent answers match your site: " + ", ".join(oks) + "." + where
+    return "UNKNOWN", ("Asked your store's agent, but couldn't match its answers to figures on "
+                       "your return/shipping pages." + where)
+
+
 # ---- PRODUCT COPY RICHNESS ---------------------------------------------------
 
 def _keyword_copy_richness(page):
@@ -1655,6 +1807,7 @@ STATIC = {
     "dns_aid": static_dns_aid,
     "agent_skills": static_agent_skills,
     "ucp_consistency": static_ucp_consistency,
+    "vendor_agent_answers": static_vendor_agent_answers,
     "ugc_injection": static_ugc_injection,
     "cart_rate_protection": static_cart_rate_protection,
     "checkout_bot_challenge": static_checkout_bot_challenge,
