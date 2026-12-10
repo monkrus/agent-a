@@ -414,8 +414,11 @@ def _fetch_rendered_inner(url: str, timeout: int = 30) -> dict | None:
         return None
 
 
-def fetch(target: str, timeout: int = 30) -> dict:
-    """Fetch a URL or read a local .html file -> normalized page dict."""
+def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
+    """Fetch a URL or read a local .html file -> normalized page dict.
+
+    ucp_lookup=False skips RDY-048's live UCP catalog call (bulk callers);
+    otherwise it runs only when UCP_COMPARE is enabled."""
     import os
     render = os.environ.get("RENDER", "").lower() == "playwright"
 
@@ -489,7 +492,8 @@ def fetch(target: str, timeout: int = 30) -> dict:
                 _probe_json(page, "a2a_agent_card", urljoin(origin, "/.well-known/agent.json"), timeout)
                 _probe_json(page, "ucp_profile", urljoin(origin, "/.well-known/ucp"), timeout)
                 _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
-                page["ucp_product"] = _ucp_lookup(page, final_url)
+                page["ucp_product"] = (_ucp_lookup(page, final_url) if ucp_lookup
+                                     else {"status": "disabled"})
                 page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
                 page["link_headers"] = _probe_link_headers(target, timeout)
                 page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)
@@ -537,7 +541,8 @@ def fetch(target: str, timeout: int = 30) -> dict:
         _probe_json(page, "a2a_agent_card", urljoin(origin, "/.well-known/agent.json"), timeout)
         _probe_json(page, "ucp_profile", urljoin(origin, "/.well-known/ucp"), timeout)
         _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
-        page["ucp_product"] = _ucp_lookup(page, final_url)
+        page["ucp_product"] = (_ucp_lookup(page, final_url) if ucp_lookup
+                                     else {"status": "disabled"})
         page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
         page["link_headers"] = _probe_link_headers(target, timeout)
         page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)

@@ -264,3 +264,14 @@ class TestErrorShapes:
                                            "data": {"code": "profile_unreachable"}}}
         v, d = scorers.static_ucp_consistency(_page(ucp=up))
         assert v == "UNKNOWN" and "profile_unreachable" in d
+
+
+class TestBatchNeverComparesUcp:
+    def test_batch_forces_ucp_compare_off(self, monkeypatch):
+        import importlib
+        monkeypatch.setenv("UCP_COMPARE", "1")
+        sys.modules.pop("batch", None)
+        importlib.import_module("batch")
+        import os
+        assert os.environ["UCP_COMPARE"] == "0"
+        assert ucp_client.compare_enabled() is False

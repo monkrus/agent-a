@@ -30,6 +30,12 @@ import time
 from dotenv import load_dotenv
 load_dotenv(pathlib.Path(__file__).resolve().parent.parent / ".env")
 
+# RDY-048's live UCP catalog lookup is never run in batch scans, whatever the
+# environment says: Shopify's API terms (§2.3) prohibit "systematic or
+# automated data collection", and scanning many stores in a row is that.
+# Single scans (web app, scan.py) follow UCP_COMPARE. RDY-048 -> UNKNOWN here.
+os.environ["UCP_COMPARE"] = "0"
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import fetch as fetchmod

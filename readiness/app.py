@@ -2950,7 +2950,8 @@ def _seed_worker():
     for url, vertical in _SEED_TARGETS:
         scan_id = hashlib.md5(f"{url}:{time.time()}".encode()).hexdigest()[:12]
         try:
-            page = fetchmod.fetch(url, timeout=20)
+            # bulk seed scans never call stores' UCP catalogs (Shopify API terms)
+            page = fetchmod.fetch(url, timeout=20, ucp_lookup=False)
             page["_tier"] = "free"
             results = []
             for c in checks:
