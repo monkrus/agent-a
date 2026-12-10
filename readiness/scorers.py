@@ -92,6 +92,23 @@ def _is_web_scan(page: dict) -> bool:
     return (page.get("url", "") or "").startswith("http")
 
 
+def _probe_blocked(page: dict, *keys) -> int | None:
+    """HTTP status if any of these well-known probes was rate-limited or
+    unreachable (429, 503, or 0 = network error) rather than answered.
+    A blocked probe means "couldn't check", not "not there"."""
+    http = page.get("_probe_http") or {}
+    for k in keys:
+        if k in http and http[k] in (0, 429, 503):
+            return http[k]
+    return None
+
+
+def _blocked_msg(status: int, what: str) -> str:
+    why = "a network error" if status == 0 else f"HTTP {status}"
+    return (f"Couldn't check {what}: the site answered our request with {why} "
+            "(rate limit or bot protection), so we can't tell whether it exists.")
+
+
 POLICY_WORDS = ("return", "refund", "exchange")
 AGENT_UAS = ("gptbot", "oai-searchbot", "google-extended", "perplexitybot",
              "claudebot", "anthropic-ai", "ccbot")
@@ -932,6 +949,9 @@ def static_mcp_server_card(page):
     """RDY-034: MCP Server Card at /.well-known/mcp.json."""
     mcp = page.get("mcp_json")
     if mcp is None:
+        blocked = _probe_blocked(page, "mcp_json")
+        if blocked is not None:
+            return "UNKNOWN", _blocked_msg(blocked, "/.well-known/mcp.json")
         if _is_web_scan(page):
             return "FAIL", "No MCP server card at /.well-known/mcp.json — agents cannot discover tools via Model Context Protocol."
         return "UNKNOWN", "MCP endpoint not probed (local file mode)."
@@ -968,6 +988,9 @@ def static_a2a_agent_card(page):
     """RDY-037: A2A Agent Card at /.well-known/agent.json (Google A2A protocol)."""
     a2a = page.get("a2a_agent_card")
     if a2a is None:
+        blocked = _probe_blocked(page, "a2a_agent_card")
+        if blocked is not None:
+            return "UNKNOWN", _blocked_msg(blocked, "/.well-known/agent.json")
         if _is_web_scan(page):
             return "FAIL", "No A2A agent card found at /.well-known/agent.json."
         return "UNKNOWN", "A2A endpoint not probed (local file mode)."
@@ -1091,8 +1114,121 @@ def static_agent_skills(page):
         return "UNKNOWN", "Site not probed (local file mode)."
 
     if signals:
-        return "PASS", f"Agent commerce protocols detected: {', '.join(signals)} — agents can interact via structured protocols."
+        note = ""
+        if (is_ucp_profile(page.get("ucp_profile"))
+                and page.get("_platform_name") == "Shopify"):
+            note = (" Note: Shopify publishes a UCP profile for most stores"
+                    " automatically, so this mostly reflects the platform;"
+                    " RDY-048 checks whether what UCP returns matches your page.")
+        return "PASS", f"Agent commerce protocols detected: {', '.join(signals)} — agents can interact via structured protocols.{note}"
+    blocked = _probe_blocked(page, "ucp_profile", "acp_discovery")
+    if blocked is not None:
+        return "UNKNOWN", _blocked_msg(blocked, "/.well-known/ucp and /.well-known/acp.json")
     return "FAIL", "No agent skills, WebMCP, UCP, or ACP signals detected — agents have no structured commerce protocols."
+
+
+# ---- UCP vs PAGE CONSISTENCY (RDY-048) ---------------------------------------
+
+_ZERO_DECIMAL = {"JPY", "KRW", "VND", "CLP", "ISK", "HUF", "TWD", "UGX", "XAF", "XOF"}
+
+
+def _minor_to_major(m) -> float | None:
+    try:
+        amt = m["amount"]
+        cur = (m.get("currency") or "").upper()
+    except (TypeError, KeyError, AttributeError):
+        return None
+    return float(amt) if cur in _ZERO_DECIMAL else float(amt) / 100.0
+
+
+def _fmt_range(lo: float, hi: float) -> str:
+    return f"{lo:.2f}" if lo == hi else f"{lo:.2f}-{hi:.2f}"
+
+
+def static_ucp_consistency(page):
+    """RDY-048: does the store's UCP catalog agree with the product page?
+
+    Compares the product found via the store's UCP endpoint (search_catalog,
+    matched on the URL handle) with the page's JSON-LD name, price and
+    availability. Each mismatch is reported with both values verbatim."""
+    from shopper import _jsonld_offers, _jsonld_price, _jsonld_availability
+    up = page.get("ucp_product")
+    if up is None:
+        return "UNKNOWN", "UCP lookup not run (local file mode)."
+    st = up.get("status")
+    if st == "disabled":
+        return "UNKNOWN", "UCP catalog comparison is not enabled on this scanner."
+    if st == "no_ucp":
+        return "UNKNOWN", ("The store doesn't publish a UCP profile with a catalog endpoint, "
+                           "so there's nothing to compare (see RDY-041).")
+    if st == "not_product_page":
+        return "UNKNOWN", ("The scanned URL isn't a /products/ page, so the product "
+                           "can't be matched in the UCP catalog.")
+    if st == "rate_limited":
+        return "UNKNOWN", "The store's UCP endpoint rate-limited our request (HTTP 429), so we couldn't compare."
+    if st == "error":
+        err = up.get("error") or {}
+        code = (err.get("data") or {}).get("code") or err.get("message") or "unknown error"
+        return "UNKNOWN", f"The store's UCP endpoint returned an error ({code}), so we couldn't compare."
+    if st == "not_found":
+        qs = ", ".join(up.get("queries") or [])
+        return "UNKNOWN", (f"This product wasn't found in the store's UCP catalog search "
+                           f"(queries: {qs}), so we couldn't compare.")
+    if st != "found":
+        return "UNKNOWN", f"UCP lookup status: {st}."
+
+    prod = up.get("product") or {}
+    mismatches, matches = [], []
+
+    # Name
+    jl_prod, offer = _jsonld_offers(page)
+    page_name = (jl_prod or {}).get("name")
+    ucp_name = prod.get("title")
+    if page_name and ucp_name:
+        a, b = _norm(page_name), _norm(ucp_name)
+        if a == b or sorted(a.split()) == sorted(b.split()):
+            matches.append(f"name '{ucp_name}'")
+        else:
+            mismatches.append(f"name: UCP says '{ucp_name}', page product data says '{page_name}'")
+
+    # Price (UCP amounts are in minor units, e.g. cents)
+    page_price = _jsonld_price(page)
+    pr = prod.get("price_range") or {}
+    lo, hi = _minor_to_major(pr.get("min")), _minor_to_major(pr.get("max"))
+    ucp_cur = ((pr.get("min") or {}).get("currency") or "").upper()
+    page_cur = str((offer or {}).get("priceCurrency") or "").upper()
+    if page_price is not None and lo is not None and hi is not None:
+        if page_cur and ucp_cur and page_cur != ucp_cur:
+            matches.append(f"price not compared (page currency {page_cur}, UCP currency {ucp_cur})")
+        elif lo - 0.005 <= float(page_price) <= hi + 0.005:
+            matches.append(f"price {page_price} within UCP {_fmt_range(lo, hi)} {ucp_cur}".strip())
+        else:
+            mismatches.append(f"price: UCP says {_fmt_range(lo, hi)} {ucp_cur}, "
+                              f"page product data says {page_price}")
+
+    # Availability
+    flags = [v.get("available") for v in (prod.get("variants") or [])
+             if v.get("available") is not None]
+    page_av = _jsonld_availability(page)
+    if flags and page_av in ("in_stock", "out_of_stock"):
+        ucp_any = any(flags)
+        if page_av == "out_of_stock" and ucp_any:
+            mismatches.append(f"availability: UCP lists {sum(flags)} of {len(flags)} returned "
+                              "variants as available, page product data says out of stock")
+        elif page_av == "in_stock" and not ucp_any:
+            mismatches.append(f"availability: UCP lists 0 of {len(flags)} returned variants "
+                              "as available, page product data says in stock")
+        else:
+            matches.append(f"availability ({'in stock' if ucp_any else 'out of stock'})")
+
+    how = "signed request" if up.get("signed") else "unsigned request"
+    where = f" (Checked via {how} to {up.get('endpoint')}.)"
+    if mismatches:
+        return "FAIL", ("AI agents using your store's UCP catalog get different data than "
+                        "your page shows: " + "; ".join(mismatches) + "." + where)
+    if matches:
+        return "PASS", "Your store's UCP catalog matches your page: " + ", ".join(matches) + "." + where
+    return "UNKNOWN", "Found the product in UCP, but the page has no product data (JSON-LD) to compare against."
 
 
 # ---- PRODUCT COPY RICHNESS ---------------------------------------------------
@@ -1514,6 +1650,7 @@ STATIC = {
     "link_headers": static_link_headers,
     "dns_aid": static_dns_aid,
     "agent_skills": static_agent_skills,
+    "ucp_consistency": static_ucp_consistency,
     "ugc_injection": static_ugc_injection,
     "cart_rate_protection": static_cart_rate_protection,
     "checkout_bot_challenge": static_checkout_bot_challenge,

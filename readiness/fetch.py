@@ -448,7 +448,7 @@ def fetch(target: str, timeout: int = 30) -> dict:
                     "sitemap_xml": None, "mcp_json": None,
                     "oauth_discovery": None, "markdown_negotiation": None,
                     "agent_verification": None, "a2a_agent_card": None,
-                    "ucp_profile": None, "acp_discovery": None,
+                    "ucp_profile": None, "acp_discovery": None, "ucp_product": None,
                     "auth_md": None, "link_headers": None, "dns_aid": None,
                     "cart_rate_test": None, "admin_exposure": None,
                     "fetch_time_ms": None,
@@ -482,13 +482,14 @@ def fetch(target: str, timeout: int = 30) -> dict:
                 page["checkout_html"] = page["checkout_probe"]["html"] if page["checkout_probe"] else None
                 page["homepage_html"] = _get_text(origin + "/", timeout)
                 page["sitemap_xml"] = _get_text(urljoin(origin, "/sitemap.xml"), timeout)
-                page["mcp_json"] = _get_json(urljoin(origin, "/.well-known/mcp.json"), timeout)
+                _probe_json(page, "mcp_json", urljoin(origin, "/.well-known/mcp.json"), timeout)
                 page["oauth_discovery"] = _get_json(urljoin(origin, "/.well-known/oauth-authorization-server"), timeout)
                 page["markdown_negotiation"] = _probe_markdown_negotiation(target, timeout)
-                page["agent_verification"] = _get_json(urljoin(origin, "/.well-known/agent-verification"), timeout)
-                page["a2a_agent_card"] = _get_json(urljoin(origin, "/.well-known/agent.json"), timeout)
-                page["ucp_profile"] = _get_json(urljoin(origin, "/.well-known/ucp"), timeout)
-                page["acp_discovery"] = _get_json(urljoin(origin, "/.well-known/acp.json"), timeout)
+                _probe_json(page, "agent_verification", urljoin(origin, "/.well-known/agent-verification"), timeout)
+                _probe_json(page, "a2a_agent_card", urljoin(origin, "/.well-known/agent.json"), timeout)
+                _probe_json(page, "ucp_profile", urljoin(origin, "/.well-known/ucp"), timeout)
+                _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
+                page["ucp_product"] = _ucp_lookup(page, final_url)
                 page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
                 page["link_headers"] = _probe_link_headers(target, timeout)
                 page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)
@@ -529,13 +530,14 @@ def fetch(target: str, timeout: int = 30) -> dict:
         page["checkout_html"] = page["checkout_probe"]["html"] if page["checkout_probe"] else None
         page["homepage_html"] = _get_text(origin + "/", timeout)
         page["sitemap_xml"] = _get_text(urljoin(origin, "/sitemap.xml"), timeout)
-        page["mcp_json"] = _get_json(urljoin(origin, "/.well-known/mcp.json"), timeout)
+        _probe_json(page, "mcp_json", urljoin(origin, "/.well-known/mcp.json"), timeout)
         page["oauth_discovery"] = _get_json(urljoin(origin, "/.well-known/oauth-authorization-server"), timeout)
         page["markdown_negotiation"] = _probe_markdown_negotiation(target, timeout)
-        page["agent_verification"] = _get_json(urljoin(origin, "/.well-known/agent-verification"), timeout)
-        page["a2a_agent_card"] = _get_json(urljoin(origin, "/.well-known/agent.json"), timeout)
-        page["ucp_profile"] = _get_json(urljoin(origin, "/.well-known/ucp"), timeout)
-        page["acp_discovery"] = _get_json(urljoin(origin, "/.well-known/acp.json"), timeout)
+        _probe_json(page, "agent_verification", urljoin(origin, "/.well-known/agent-verification"), timeout)
+        _probe_json(page, "a2a_agent_card", urljoin(origin, "/.well-known/agent.json"), timeout)
+        _probe_json(page, "ucp_profile", urljoin(origin, "/.well-known/ucp"), timeout)
+        _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
+        page["ucp_product"] = _ucp_lookup(page, final_url)
         page["auth_md"] = _get_text(urljoin(origin, "/auth.md"), timeout)
         page["link_headers"] = _probe_link_headers(target, timeout)
         page["dns_aid"] = _probe_dns_aid(urlparse(final_url).netloc)
@@ -606,6 +608,7 @@ def fetch(target: str, timeout: int = 30) -> dict:
         page["a2a_agent_card"] = None
         page["ucp_profile"] = None
         page["acp_discovery"] = None
+        page["ucp_product"] = None
         page["auth_md"] = None
         page["link_headers"] = None
         page["dns_aid"] = None
@@ -890,6 +893,32 @@ def _get_json(url: str, timeout: int) -> dict | None:
     except Exception:
         pass
     return None
+
+
+def _probe_json(page: dict, key: str, url: str, timeout: int) -> None:
+    """Like _get_json, but also records the HTTP status in
+    page["_probe_http"][key] so scorers can tell "not there" (404) from
+    "couldn't check" (429/503/network error)."""
+    status = 0
+    page[key] = None
+    try:
+        r = _safe_get(url, timeout=timeout,
+                      headers={"User-Agent": "agent-a-readiness-scanner/0.1"})
+        status = r.status_code
+        if status == 200:
+            page[key] = r.json()
+    except Exception:
+        pass
+    page.setdefault("_probe_http", {})[key] = status
+
+
+def _ucp_lookup(page: dict, target_url: str) -> dict | None:
+    """RDY-048: look the scanned product up via the store's UCP catalog."""
+    try:
+        import ucp_client
+        return ucp_client.lookup_for_page(page, target_url)
+    except Exception as e:  # never let the optional lookup break a scan
+        return {"status": "error", "error": {"message": str(e)[:200]}}
 
 
 def _probe_link_headers(url: str, timeout: int) -> dict | None:

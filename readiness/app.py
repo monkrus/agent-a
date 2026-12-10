@@ -51,6 +51,7 @@ import fixes as fixesmod   # noqa: E402
 import impact as impactmod # noqa: E402
 import intel as intelmod   # noqa: E402
 import scorers             # noqa: E402
+import ucp_client          # noqa: E402
 import yaml                # noqa: E402
 import emailer             # noqa: E402
 from shopper import ask_batch_detailed  # noqa: E402
@@ -330,6 +331,7 @@ IMPACT_TEXTS = {
     "RDY-039": "Without Link headers, AI agents can't automatically discover your API, search, or product catalog. They have to guess — or give up.",
     "RDY-040": "AI agents can't discover your store's capabilities via DNS. This emerging standard lets agents find you before they even visit your site.",
     "RDY-041": "No structured commerce protocols detected. AI agents that want to interact with your store beyond HTML have no way in.",
+    "RDY-048": "AI agents that shop through your store's UCP catalog see different product data than your page shows — they may quote the wrong price or stock status.",
     "RDY-042": "Your reviews or Q&A section contains text that could manipulate AI agents — potentially redirecting customers to competitors.",
     "RDY-043": "Your cart API has no rate limiting. Malicious bots could manipulate your inventory by adding thousands of items to carts.",
     "RDY-044": "Your checkout has no bot protection. Automated agents could complete fraudulent purchases without any challenge.",
@@ -780,7 +782,7 @@ JOURNEY_STAGES = [
      {"RDY-016", "RDY-042", "RDY-043", "RDY-044", "RDY-045"}),
     ("future", "Future-proofing — AI commerce protocols",
      {"RDY-034", "RDY-035", "RDY-036", "RDY-037", "RDY-038",
-      "RDY-039", "RDY-040", "RDY-041"}),
+      "RDY-039", "RDY-040", "RDY-041", "RDY-048"}),
 ]
 
 def _check_journey_stage(check_id):
@@ -800,7 +802,7 @@ LAYER_CHECKS = {
                     "RDY-020", "RDY-021", "RDY-022", "RDY-023", "RDY-032"},
     "security":    {"RDY-016", "RDY-042", "RDY-043", "RDY-044", "RDY-045"},
     "protocols":   {"RDY-034", "RDY-035", "RDY-036", "RDY-037", "RDY-038",
-                    "RDY-039", "RDY-040", "RDY-041"},
+                    "RDY-039", "RDY-040", "RDY-041", "RDY-048"},
 }
 
 def _check_layer(check_id):
@@ -3483,40 +3485,15 @@ def agency_api_key(agency):
     return jsonify({"api_key": agency["api_key"]})
 
 
-# UCP platform profile. Shopify's UCP endpoints fetch the calling agent's
-# profile (meta.ucp-agent.profile) before answering catalog calls. Read-only:
-# only catalog search/lookup are advertised, no cart or checkout.
-_UCP_SPEC = "https://ucp.dev/2026-08-25/specification"
-UCP_PLATFORM_PROFILE = {
-    "ucp": {
-        "version": "2026-08-25",
-        "services": {
-            "dev.ucp.shopping": [{
-                "version": "2026-08-25",
-                "spec": f"{_UCP_SPEC}/overview/",
-                "transport": "mcp",
-                "schema": "https://ucp.dev/2026-08-25/services/shopping/mcp.openrpc.json",
-            }],
-        },
-        "capabilities": {
-            "dev.ucp.shopping.catalog.search": [{
-                "version": "2026-08-25",
-                "spec": f"{_UCP_SPEC}/shopping/catalog/",
-            }],
-            "dev.ucp.shopping.catalog.lookup": [{
-                "version": "2026-08-25",
-                "spec": f"{_UCP_SPEC}/shopping/catalog/",
-            }],
-        },
-        "payment_handlers": {},
-    }
-}
-
-
-@app.route("/.well-known/ucp")
+# UCP platform profile (agent identity). Shopify's UCP endpoints fetch it
+# (meta.ucp-agent.profile / UCP-Agent header) before answering catalog calls,
+# and verify request signatures against its keys[]. Read-only: only catalog
+# search/lookup are advertised. Not at /.well-known/ucp, which is where
+# *stores* publish theirs (spec: platform profile URLs aren't path-constrained).
+@app.route(ucp_client.PROFILE_PATH)
 def ucp_platform_profile():
-    resp = jsonify(UCP_PLATFORM_PROFILE)
-    resp.headers["Cache-Control"] = "public, max-age=3600"
+    resp = jsonify(ucp_client.platform_profile())
+    resp.headers["Cache-Control"] = "public, max-age=300"
     return resp
 
 
