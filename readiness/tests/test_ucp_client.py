@@ -46,8 +46,10 @@ class TestProfile:
         doc = ucp_client.platform_profile()
         assert scorers.is_ucp_profile(doc)
         assert doc["ucp"]["payment_handlers"] == {}   # required, may be empty
+        # read-only only: catalog + ask; never cart/checkout/order
         assert set(doc["ucp"]["capabilities"]) == {
-            "dev.ucp.shopping.catalog.search", "dev.ucp.shopping.catalog.lookup"}
+            "dev.ucp.shopping.catalog.search", "dev.ucp.shopping.catalog.lookup",
+            "dev.ucp.common.ask"}
         assert "keys" not in doc
 
     def test_keys_published_when_signing(self, signing_key):
@@ -275,3 +277,27 @@ class TestBatchNeverComparesUcp:
         import os
         assert os.environ["UCP_COMPARE"] == "0"
         assert ucp_client.compare_enabled() is False
+
+
+class TestResultShapes:
+    def _resp(self, payload):
+        class R:
+            status_code = 200
+            def json(self_inner):
+                return payload
+        return R()
+
+    def test_structured_content(self, monkeypatch, no_key):
+        """Global Catalog returns result.structuredContent (live, Dec 2026)."""
+        import fetch
+        monkeypatch.setattr(fetch, "_safe_request", lambda *a, **k: self._resp(
+            {"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"products": [1]}}}))
+        r = ucp_client.call_tool("https://catalog.example/mcp", "search_catalog", {})
+        assert r["result"] == {"products": [1]} and r["error"] is None
+
+    def test_text_content(self, monkeypatch, no_key):
+        import fetch
+        monkeypatch.setattr(fetch, "_safe_request", lambda *a, **k: self._resp(
+            {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"products\": []}"}]}}))
+        r = ucp_client.call_tool("https://s.example/mcp", "search_catalog", {})
+        assert r["result"] == {"products": []}

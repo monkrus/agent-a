@@ -97,6 +97,11 @@ def platform_profile() -> dict:
             "capabilities": {
                 "dev.ucp.shopping.catalog.search": cap,
                 "dev.ucp.shopping.catalog.lookup": cap,
+                # ask_business ("Ask a question about this store") is only
+                # exposed when both sides declare dev.ucp.common.ask
+                # (observed: "Tool not found: ask_business" without it).
+                "dev.ucp.common.ask": [{"version": UCP_VERSION,
+                                        "spec": f"{_SPEC}/common/ask/"}],
             },
             "payment_handlers": {},
         }
@@ -185,8 +190,14 @@ def call_tool(endpoint: str, name: str, arguments: dict, timeout: int = 20) -> d
     if "error" in d:
         out["error"] = d["error"]
         return out
+    res = d.get("result") or {}
+    # Store endpoints return JSON text in content[0].text; Shopify's Global
+    # Catalog returns it as MCP structuredContent (both observed live).
+    if isinstance(res.get("structuredContent"), dict):
+        out["result"] = res["structuredContent"]
+        return out
     try:
-        out["result"] = json.loads(d["result"]["content"][0]["text"])
+        out["result"] = json.loads(res["content"][0]["text"])
     except (KeyError, IndexError, TypeError, ValueError):
         out["error"] = {"message": "unexpected MCP result shape"}
     return out
