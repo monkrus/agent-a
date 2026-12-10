@@ -411,3 +411,66 @@ class TestPolicyPageDiscovery:
         fetch._policy_texts(page, "https://s.example/products/x", 5)
         assert not any("login" in u for u in got)
         assert "https://s.example/pages/shipping" in got and "https://s.example/pages/returns" in got
+
+
+class TestRdy049PerTopic:
+    """Live answers (Dec 2026) that answer one shipping topic but not the other."""
+
+    def test_free_shipping_answered_time_vague_on_site_passes(self):
+        # Cozey: agent gives cost (free) and says timeframe unspecified; the
+        # site itself only says "within a few days" -> no miss.
+        ans = ("Cozey offers free shipping across all 10 Canadian provinces. Additional costs and "
+               "exceptions may apply in very remote areas that delivery partners cannot access. "
+               "The store's information does not specify a standard delivery timeframe.")
+        site = ("Cozey offers free shipping across all 10 Canadian provinces. Shipping times vary "
+                "depending on stock availability, but delivery is typically expected within a few "
+                "days once your order is shipped.")
+        v, d = scorers.static_vendor_agent_answers(_ask_page(RET_30, ans, SITE_RET, site))
+        assert v == "PASS", d
+        assert "free shipping" in d
+
+    def test_cost_unknown_with_processing_time_still_fails(self):
+        # SKIMS: agent mentions processing days but says cost unspecified;
+        # banner states free shipping over $75 -> cost miss.
+        ans = ("The store's information does not specify the cost of standard shipping in the U.S. "
+               "Standard-shipping orders may take up to 7 business days to process; the total "
+               "delivery time is not specified.")
+        banner = "Free Shipping on Domestic Orders $75+ Sign Up for Email"
+        v, d = scorers.static_vendor_agent_answers(_ask_page(RET_30, ans, SITE_RET, banner, banner))
+        assert v == "FAIL" and "shipping cost" in d
+
+    def test_time_unknown_but_site_gives_range_fails(self):
+        ans = "Shipping is free. The store's information does not specify delivery times."
+        site = "Free Shipping 5-8 business days once processed."
+        v, d = scorers.static_vendor_agent_answers(_ask_page(RET_30, ans, SITE_RET, site))
+        assert v == "FAIL" and "shipping time" in d and "5-8 business days" in d
+
+
+class TestQuestionsAndDiscovery:
+    def test_shipping_question_follows_currency(self):
+        def pg(cur):
+            return {"jsonld": [{"@type": "Product", "name": "x",
+                                "offers": {"price": "1", "priceCurrency": cur}}]}
+        assert "in Canada" in ucp_client._questions_for(pg("CAD"))["shipping"]
+        assert "in the US" in ucp_client._questions_for(pg("USD"))["shipping"]
+        q = ucp_client._questions_for(pg("EUR"))["shipping"]
+        assert " in " not in q.split("cost")[1].split("and")[0]
+
+    def test_shop_subdomain_fallback(self, monkeypatch):
+        """Headless store: main domain 404, shop.<domain> serves UCP (cozey.ca, Dec 2026)."""
+        import fetch
+        prof = {"ucp": {"version": "2026-08-25", "services": {}}}
+
+        def fake_probe(page, key, url, timeout):
+            page[key] = prof if url.startswith("https://shop.example.ca/") else None
+            page.setdefault("_probe_http", {})[key] = 200 if page[key] else 404
+        monkeypatch.setattr(fetch, "_probe_json", fake_probe)
+        page = {}
+        fetch._probe_ucp(page, "https://www.example.ca", 5)
+        assert page["ucp_profile"] == prof
+        assert page["ucp_profile_url"] == "https://shop.example.ca/.well-known/ucp"
+        assert page["_probe_http"]["ucp_profile"] == 404     # main domain status kept
+        v, d = scorers.static_agent_skills({"url": "https://www.example.ca/p", "html": "",
+                                            "llms_txt_content": "", "agent_probe_status": 200,
+                                            **page})
+        assert v == "PASS" and "not on www.example.ca" in d

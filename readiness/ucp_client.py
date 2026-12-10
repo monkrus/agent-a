@@ -205,8 +205,25 @@ def call_tool(endpoint: str, name: str, arguments: dict, timeout: int = 20) -> d
 
 ASK_QUESTIONS = {
     "returns": "What is your return policy? How many days do I have to return an item?",
-    "shipping": "How much does standard shipping cost in the US and how long does it take?",
+    "shipping": "How much does standard shipping cost{where} and how long does delivery take?",
 }
+# Ask about the store's own market (from the page's priceCurrency), not
+# always the US: Cozey (CAD) was asked about US shipping in an early test.
+_COUNTRY_BY_CURRENCY = {"USD": "the US", "CAD": "Canada", "GBP": "the UK",
+                        "AUD": "Australia", "NZD": "New Zealand"}
+
+
+def _questions_for(page: dict) -> dict:
+    cur = ""
+    try:
+        from shopper import _jsonld_offers
+        _, off = _jsonld_offers(page)
+        cur = str((off or {}).get("priceCurrency") or "").upper()
+    except Exception:
+        pass
+    country = _COUNTRY_BY_CURRENCY.get(cur)
+    where = f" in {country}" if country else ""
+    return {k: q.format(where=where) for k, q in ASK_QUESTIONS.items()}
 
 
 def ask_for_page(page: dict, timeout: int = 60) -> dict:
@@ -220,7 +237,8 @@ def ask_for_page(page: dict, timeout: int = 60) -> dict:
         return {"status": "no_ucp"}
     signed = _private_key() is not None
     answers = {}
-    for key, question in ASK_QUESTIONS.items():
+    questions = _questions_for(page)
+    for key, question in questions.items():
         res = call_tool(endpoint, "ask_business", {"ask": {"query": question}}, timeout)
         if res["http"] == 429:
             return {"status": "rate_limited", "endpoint": endpoint, "signed": signed}
@@ -229,7 +247,7 @@ def ask_for_page(page: dict, timeout: int = 60) -> dict:
                     "http": res["http"], "error": res["error"]}
         answers[key] = ((res["result"].get("answer") or {}).get("plain") or "").strip()
     return {"status": "ok", "endpoint": endpoint, "signed": signed,
-            "questions": dict(ASK_QUESTIONS), "answers": answers}
+            "questions": questions, "answers": answers}
 
 
 def mcp_endpoint(ucp_profile) -> str | None:

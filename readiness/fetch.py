@@ -451,7 +451,7 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
                     "sitemap_xml": None, "mcp_json": None,
                     "oauth_discovery": None, "markdown_negotiation": None,
                     "agent_verification": None, "a2a_agent_card": None,
-                    "ucp_profile": None, "acp_discovery": None, "ucp_product": None,
+                    "ucp_profile": None, "ucp_profile_url": None, "acp_discovery": None, "ucp_product": None,
                     "ucp_ask": None,
                     "auth_md": None, "link_headers": None, "dns_aid": None,
                     "cart_rate_test": None, "admin_exposure": None,
@@ -491,7 +491,7 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
                 page["markdown_negotiation"] = _probe_markdown_negotiation(target, timeout)
                 _probe_json(page, "agent_verification", urljoin(origin, "/.well-known/agent-verification"), timeout)
                 _probe_json(page, "a2a_agent_card", urljoin(origin, "/.well-known/agent.json"), timeout)
-                _probe_json(page, "ucp_profile", urljoin(origin, "/.well-known/ucp"), timeout)
+                _probe_ucp(page, origin, timeout)
                 _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
                 page["ucp_product"] = (_ucp_lookup(page, final_url) if ucp_lookup
                                      else {"status": "disabled"})
@@ -546,7 +546,7 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
         page["markdown_negotiation"] = _probe_markdown_negotiation(target, timeout)
         _probe_json(page, "agent_verification", urljoin(origin, "/.well-known/agent-verification"), timeout)
         _probe_json(page, "a2a_agent_card", urljoin(origin, "/.well-known/agent.json"), timeout)
-        _probe_json(page, "ucp_profile", urljoin(origin, "/.well-known/ucp"), timeout)
+        _probe_ucp(page, origin, timeout)
         _probe_json(page, "acp_discovery", urljoin(origin, "/.well-known/acp.json"), timeout)
         page["ucp_product"] = (_ucp_lookup(page, final_url) if ucp_lookup
                                      else {"status": "disabled"})
@@ -624,6 +624,7 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
         page["acp_discovery"] = None
         page["ucp_product"] = None
         page["ucp_ask"] = None
+        page["ucp_profile_url"] = None
         page["auth_md"] = None
         page["link_headers"] = None
         page["dns_aid"] = None
@@ -990,6 +991,35 @@ def _policy_texts(page: dict, base_url: str, timeout: int) -> dict:
             if text:
                 out[kind].append({"url": full, "text": text[:40000]})
     return out
+
+
+def _probe_ucp(page: dict, origin: str, timeout: int) -> None:
+    """UCP profile at <origin>/.well-known/ucp; if that isn't a profile, try
+    shop.<domain>. Headless Shopify stores serve their custom site on the main
+    domain and Shopify on a shop. subdomain (live, Dec 2026: cozey.ca -> 404,
+    shop.cozey.ca/.well-known/ucp -> profile). page["ucp_profile_url"] records
+    where it was found; page["_probe_http"]["ucp_profile"] keeps the main
+    domain's status."""
+    main = urljoin(origin, "/.well-known/ucp")
+    _probe_json(page, "ucp_profile", main, timeout)
+    page["ucp_profile_url"] = main if _looks_like_ucp(page.get("ucp_profile")) else None
+    if page["ucp_profile_url"]:
+        return
+    host = urlparse(origin).hostname or ""
+    base = host[4:] if host.startswith("www.") else host
+    if not base or base.startswith("shop.") or base.count(".") < 1:
+        return
+    alt = f"{urlparse(origin).scheme}://shop.{base}/.well-known/ucp"
+    probe = {}
+    _probe_json(probe, "ucp_profile", alt, timeout)
+    if _looks_like_ucp(probe.get("ucp_profile")):
+        page["ucp_profile"] = probe["ucp_profile"]
+        page["ucp_profile_url"] = alt
+
+
+def _looks_like_ucp(doc) -> bool:
+    ucp = doc.get("ucp") if isinstance(doc, dict) else None
+    return isinstance(ucp, dict) and "version" in ucp and "services" in ucp
 
 
 def _ucp_compare_enabled() -> bool:

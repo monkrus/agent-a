@@ -16,6 +16,7 @@ discipline as the audit track's coverage section.
 """
 from __future__ import annotations
 import re
+from urllib.parse import urlparse
 from collections import Counter
 from html.parser import HTMLParser as _HTMLParser
 
@@ -1097,7 +1098,13 @@ def static_agent_skills(page):
     # UCP: a live discovery profile at /.well-known/ucp is the strong signal;
     # a mere mention in HTML/llms.txt is the weak one.
     if is_ucp_profile(page.get("ucp_profile")):
-        signals.append("UCP profile at /.well-known/ucp")
+        found_at = page.get("ucp_profile_url") or ""
+        main_host = urlparse(page.get("url") or "").hostname or ""
+        if found_at and main_host and (urlparse(found_at).hostname or "") != main_host:
+            signals.append(f"UCP profile at {found_at} (not on {main_host} — agents that only "
+                           f"check your main domain won't find it)")
+        else:
+            signals.append("UCP profile at /.well-known/ucp")
     elif mentions_ucp(combined):
         signals.append("UCP (mentioned, endpoint not verified)")
     if is_acp_discovery(page.get("acp_discovery")):
@@ -1360,12 +1367,36 @@ def static_vendor_agent_answers(page):
     site_money = set()
     for p in ship_pages:
         site_money |= _money_set(p["text"])
-    if _AGENT_UNKNOWN_RE.search(a_ship) and not a_money and ship_hits:
-        _, url, snippet, in_chrome = ship_hits[0]
+
+    # "Doesn't know" is judged per topic — cost and delivery time — because
+    # agents often answer one and not the other (live, Dec 2026: Cozey's agent
+    # correctly said "free shipping across all 10 Canadian provinces" and
+    # "does not specify a standard delivery timeframe"; its site only says
+    # "within a few days", so neither is a miss).
+    # collapse dotted abbreviations first ("U.S.", "e.g.") so they don't end a sentence
+    no_abbr = re.sub(r"\b(?:[A-Za-z]\.){2,}", lambda m: m.group(0).replace(".", ""), a_ship)
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", no_abbr)
+    unknown = [s for s in sentences if _AGENT_UNKNOWN_RE.search(s)]
+    cost_unknown = any(re.search(r"cost|price|rate|fee|how much", s, re.I) for s in unknown)
+    time_unknown = any(re.search(r"time|timeframe|how long|deliver|transit", s, re.I) for s in unknown)
+    agent_gave_cost = bool(a_money) or bool(re.search(r"\bfree\b", a_ship, re.I))
+    cost_hits = [h for h in ship_hits if "$" in h[2] or "free" in h[2].lower()]
+    time_hits = [h for h in ship_hits if re.search(r"\d+\s*(?:-|to|–)\s*\d+\s+business\s+days", h[2], re.I)]
+
+    def miss(topic, hit):
+        _, url, snippet, in_chrome = hit
         where_said = "your site's banner says" if in_chrome else f"{url} says"
-        fails.append(f"shipping: the store's agent said \"{quote(a_ship)}\" but "
-                     f"{where_said} \"{quote(snippet)}\"")
-    elif a_money and ship_pages:
+        return (f"shipping {topic}: the store's agent said \"{quote(a_ship)}\" but "
+                f"{where_said} \"{quote(snippet)}\"")
+
+    if cost_unknown and not agent_gave_cost and cost_hits:
+        fails.append(miss("cost", cost_hits[0]))
+    elif time_unknown and time_hits:
+        fails.append(miss("time", time_hits[0]))
+    if (agent_gave_cost and not a_money
+            and any("free" in h[2].lower() for h in cost_hits)):
+        oks.append("free shipping")
+    if a_money and ship_pages:
         unsupported = sorted(a_money - site_money)
         if unsupported:
             fails.append(f"shipping: the store's agent quoted "
