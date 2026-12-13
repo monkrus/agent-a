@@ -1,0 +1,12 @@
+{# Open Graph / Twitter tags. Import with context so canonical_url is available:
+   {% import "_social_meta.html" as social with context %}{{ social.tags(title, desc) }} #}
+{% macro tags(title, description) -%}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Agent-A">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ canonical_url }}">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ title }}">
+  <meta name="twitter:description" content="{{ description }}">
+{%- endmacro %}

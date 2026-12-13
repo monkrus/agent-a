@@ -5,7 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agent-A for Agencies — AI Shopping Audits for Your Clients</title>
   <link rel="canonical" href="{{ canonical_url }}">
-  <meta name="description" content="Scan any client store for AI agent readiness. Get white-label reports with fix recipes. $10-20/scan, sell the fixes for $1,500+.">
+  {% set page_title = "Agent-A for Agencies — AI Shopping Audits for Your Clients" %}
+  {% set page_desc = "Scan any client store for AI agent readiness. Get white-label reports with fix recipes. $10-20/scan, sell the fixes for $1,500+." %}
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <script type="application/ld+json">
+  {{ {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    "name": "Agent-A for Agencies",
+    "url": canonical_url,
+    "serviceType": "AI shopping agent readiness audit",
+    "description": page_desc,
+    "provider": {"@type": "Organization", "name": "Agent-A"},
+    "offers": [
+      {"@type": "Offer", "name": "10 scans", "price": "199", "priceCurrency": "USD"},
+      {"@type": "Offer", "name": "25 scans", "price": "399", "priceCurrency": "USD"},
+      {"@type": "Offer", "name": "100 scans", "price": "999", "priceCurrency": "USD"}
+    ]
+  } | tojson }}
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>
     .agency-hero { text-align: center; margin-bottom: 2rem; }
@@ -99,7 +118,7 @@
           <div class="scenario-num">1</div>
           <div class="scenario-text">
             <strong>Paste your client's product URL</strong>
-            <p>Log into your dashboard, paste a URL, click Scan. The full 42-check audit runs in 3 minutes.</p>
+            <p>Log into your dashboard, paste a URL, click Scan. The full {{ check_counts.total }}-check audit runs in 3 minutes.</p>
           </div>
         </div>
         <div class="scenario-step">
@@ -131,12 +150,12 @@
       <h2 style="text-align:center; margin-bottom:1rem;">What's in every scan</h2>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:1rem;">
         <div>
-          <strong style="color:var(--text);">42 checks, 6 categories</strong>
+          <strong style="color:var(--text);">{{ check_counts.total }} checks, 6 categories</strong>
           <p style="font-size:0.85rem; color:var(--text-muted);">Structured data, AI extraction, browser flows, security, performance, protocol discovery.</p>
         </div>
         <div>
           <strong style="color:var(--text);">Real AI shopper testing</strong>
-          <p style="font-size:0.85rem; color:var(--text-muted);">A Claude-powered agent visits the page 10 times and extracts price, availability, product name, returns, shipping.</p>
+          <p style="font-size:0.85rem; color:var(--text-muted);">A Claude-powered agent reads the page 10 times and extracts price, availability, product name, returns, shipping.</p>
         </div>
         <div>
           <strong style="color:var(--text);">5 browser purchase flows</strong>

@@ -5,7 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agent-A — AI Shopping Readiness Scanner</title>
   <link rel="canonical" href="{{ canonical_url }}">
-  <meta name="description" content="We send a real AI agent to any store. It tries to extract the price, add to cart, and reach checkout. 42-check audit with browser flow traces and fix recipes. Free preview, pay-per-scan for agencies.">
+  {% set page_title = "Agent-A — AI Shopping Readiness Scanner" %}
+  {% set page_desc = "A real AI agent reads your product page, extracts the price and tries to reach checkout. " ~ stats.check_counts.total ~ "-check audit with evidence and fixes. Free preview." %}
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <script type="application/ld+json">
+  {{ {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Agent-A",
+    "url": canonical_url,
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "description": page_desc,
+    "offers": [
+      {"@type": "Offer", "name": "Free preview", "price": "0", "priceCurrency": "USD"},
+      {"@type": "Offer", "name": "Agency pack, 10 scans", "price": "199", "priceCurrency": "USD"},
+      {"@type": "Offer", "name": "Agency pack, 25 scans", "price": "399", "priceCurrency": "USD"},
+      {"@type": "Offer", "name": "Agency pack, 100 scans", "price": "999", "priceCurrency": "USD"}
+    ]
+  } | tojson }}
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -16,6 +36,7 @@
         <a href="/" class="nav-brand">Agent&#8209;A</a>
         <a href="#what-you-get">What you get</a>
         <a href="#how-it-works">How it works</a>
+        <a href="{{ url_for('agency_landing') }}">For agencies</a>
         <a href="{{ url_for('leaderboard_page') }}">Leaderboard</a>
         <a href="{{ url_for('agent_traffic_page') }}">AI agents</a>
         <a href="#faq">FAQ</a>
@@ -213,12 +234,12 @@
       <p style="text-align:center; color:var(--text-muted); max-width:600px; margin:0 auto 1.5rem;">Shopify's free scanner checks your schema markup. So does every other tool. We do that too &mdash; but then we send a real AI shopper to your page. It tries to extract your price, find the right variant, add to cart, and reach checkout. You see exactly where it fails.</p>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1.25rem; max-width:700px; margin:0 auto;">
         <div style="text-align:center; padding:1rem;">
-          <div style="font-size:2rem; font-weight:700; color:#6366f1;">42</div>
+          <div style="font-size:2rem; font-weight:700; color:#6366f1;">{{ stats.check_counts.total }}</div>
           <div style="font-size:0.85rem; color:var(--text-muted);">checks across 6 categories</div>
         </div>
         <div style="text-align:center; padding:1rem;">
           <div style="font-size:2rem; font-weight:700; color:#6366f1;">10</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">AI shopper visits per extraction check</div>
+          <div style="font-size:0.85rem; color:var(--text-muted);">AI shopper runs per extraction check</div>
         </div>
         <div style="text-align:center; padding:1rem;">
           <div style="font-size:2rem; font-weight:700; color:#6366f1;">5</div>
@@ -233,13 +254,13 @@
       <div class="check-grid">
         <div class="check-item">
           <span class="check-num">01</span>
-          <strong>Structural analysis (32 checks)</strong>
+          <strong>Structural analysis ({{ stats.check_counts.free }} checks)</strong>
           <span>JSON-LD, price visibility, robots.txt, llms.txt, sitemap, page speed, crawler access across GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, prompt injection detection, admin exposure, and 8 commerce protocol checks.</span>
         </div>
         <div class="check-item">
           <span class="check-num">02</span>
           <strong>AI extraction testing (5 checks)</strong>
-          <span>A real Claude-powered AI shopper visits your page 10 times and extracts price, availability, product name, return policy, and shipping. We grade accuracy against your actual data and consistency across visits.</span>
+          <span>A real Claude-powered AI shopper reads your page 10 times and extracts price, availability, product name, return policy, and shipping. We grade accuracy against your actual data and consistency across runs.</span>
         </div>
         <div class="check-item">
           <span class="check-num">03</span>
@@ -260,6 +281,11 @@
           <span class="check-num">06</span>
           <strong>White-label reports</strong>
           <span>Agency accounts get branded reports with their name — share directly with clients. Includes shareable URLs, agent trace pages with step-by-step screenshots, and badge embeds.</span>
+        </div>
+        <div class="check-item">
+          <span class="check-num">07</span>
+          <strong>Store agent &amp; UCP checks</strong>
+          <span>If your store publishes a UCP profile (Universal Commerce Protocol), we ask your store's own AI agent about returns and US shipping and compare its answers with your policy pages. We also check that the product data agents get through UCP matches your page.</span>
         </div>
       </div>
     </div>
@@ -286,7 +312,7 @@
         </div>
       </div>
       <a href="{{ url_for('agency_register') }}" class="btn-pay" style="display:inline-block; text-decoration:none; font-size:1.1rem; padding:0.85rem 2rem;">Create agency account</a>
-      <p style="font-size:0.85rem; color:var(--text-muted); margin-top:1rem;"><a href="{{ url_for('sample_report') }}" style="color:var(--accent);">See a sample report</a> &middot; <a href="{{ url_for('agency_login') }}" style="color:var(--accent);">Already have an account?</a></p>
+      <p style="font-size:0.85rem; color:var(--text-muted); margin-top:1rem;"><a href="{{ url_for('agency_landing') }}" style="color:var(--accent);">How agencies use Agent-A</a> &middot; <a href="{{ url_for('sample_report') }}" style="color:var(--accent);">See a sample report</a> &middot; <a href="{{ url_for('agency_login') }}" style="color:var(--accent);">Already have an account?</a></p>
     </div>
 
     <!-- HOW IT WORKS -->
@@ -345,7 +371,7 @@
         </div>
         {% endif %}
         <div class="stat-item">
-          <span class="stat-number">42</span>
+          <span class="stat-number">{{ stats.check_counts.total }}</span>
           <span class="stat-label">Checks per audit</span>
         </div>
         <div class="stat-item">
@@ -362,7 +388,7 @@
       <div class="faq">
         <details>
           <summary>What's the difference between the free preview and a full scan?</summary>
-          <p>The free preview runs {{ stats.check_counts.free }} structural checks in under a minute. The full scan adds real AI extraction testing (10 visits), 5 browser purchase flows with screenshots, fix recipes, and a revenue impact estimate.</p>
+          <p>The free preview runs {{ stats.check_counts.free }} structural checks in under a minute. The full scan adds real AI extraction testing (10 runs), 5 browser purchase flows with screenshots, fix recipes, and a revenue impact estimate.</p>
         </details>
         <details>
           <summary>How is this different from Shopify's free scanner?</summary>

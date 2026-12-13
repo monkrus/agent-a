@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Agents Are Already Visiting Your Store</title>
+  {% set page_title = "AI Agents Are Already Visiting Your Store — Agent-A" %}
+  {% set page_desc = "Which AI agents can shop on your store, and what happens when they can't buy. A guide for ecommerce merchants." %}
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
   <link rel="canonical" href="{{ canonical_url }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>

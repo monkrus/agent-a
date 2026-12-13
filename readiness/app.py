@@ -702,7 +702,7 @@ def index():
 @app.route("/agency")
 def agency_landing():
     """Dedicated landing page for agencies."""
-    return render_template("agency_landing.html")
+    return render_template("agency_landing.html", check_counts=_check_counts())
 
 
 def _index_with_error(error, status=200):
@@ -2876,7 +2876,7 @@ def _infer_vertical(domain):
 
 @app.route("/sample-report")
 def sample_report():
-    return render_template("sample_report.html")
+    return render_template("sample_report.html", check_counts=_check_counts())
 
 
 @app.route("/vision/<name>")

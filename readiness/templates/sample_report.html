@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sample AI Shopping Audit — Agent-A</title>
   <link rel="canonical" href="{{ canonical_url }}">
-  <meta name="description" content="See what a full AI Shopping Audit looks like: 42 checks, real AI extraction testing, browser purchase flows, fix recipes, and revenue impact.">
+  <meta name="description" content="See what a full AI Shopping Audit looks like: {{ check_counts.total }} checks, real AI extraction testing, browser purchase flows, fix recipes, and revenue impact.">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>
     .sample-banner {
@@ -102,7 +102,7 @@
       <p class="headline">3 critical issues preventing AI shoppers from buying: No structured product data; Price only visible after JavaScript</p>
       <div class="meta-row">
         <span>example-store.com/products/silk-pillowcase</span>
-        <span>42 checks &middot; 10 AI shopper visits per extraction check &middot; 187s</span>
+        <span>{{ check_counts.total }} checks &middot; 10 AI shopper runs per extraction check &middot; 187s</span>
       </div>
     </div>
 
@@ -122,7 +122,7 @@
             <span style="color:#f87171; font-weight:600;">7/10 correct</span>
           </div>
           <div class="sample-check-detail">
-            <p>The AI agent extracted the price correctly 7 out of 10 times. In 3 visits, it returned $89.00 instead of $79.00 — likely reading a crossed-out "compare at" price from the HTML.</p>
+            <p>The AI agent extracted the price correctly 7 out of 10 times. In 3 runs, it returned $89.00 instead of $79.00 — likely reading a crossed-out "compare at" price from the HTML.</p>
             <p style="margin-top:0.5rem;"><strong>Ground truth:</strong> $79.00 (from JSON-LD) &nbsp; <strong>Agent answers:</strong> $79.00, $79.00, $89.00, $79.00, $79.00, $79.00, $89.00, $79.00, $89.00, $79.00</p>
             <div class="sample-fix">
               <strong style="color:#4ade80;">Fix:</strong> The compare-at price ($89.00) is in a <code>&lt;span class="price--compare"&gt;</code> without clear semantic distinction. Wrap the selling price in <code>&lt;span itemprop="price"&gt;</code> and add <code>aria-label="Selling price"</code>. Also ensure the JSON-LD <code>offers.price</code> matches the visible selling price exactly.
@@ -139,7 +139,7 @@
             <span style="color:#4ade80; font-weight:600;">10/10 correct</span>
           </div>
           <div class="sample-check-detail">
-            <p>The AI agent correctly identified the product as "In Stock" across all 10 visits. JSON-LD availability URL matches visible page text.</p>
+            <p>The AI agent correctly identified the product as "In Stock" across all 10 runs. JSON-LD availability URL matches visible page text.</p>
           </div>
         </div>
 
@@ -152,7 +152,7 @@
             <span style="color:#facc15; font-weight:600;">6/10 consistent</span>
           </div>
           <div class="sample-check-detail">
-            <p>No shipping ground truth available on the page. The agent's answers were inconsistent: 4 visits returned "Free shipping over $75", 3 returned "Standard shipping $5.95", and 3 returned "Shipping calculated at checkout". The page has conflicting shipping messages in the footer vs. product section.</p>
+            <p>No shipping ground truth available on the page. The agent's answers were inconsistent: 4 runs returned "Free shipping over $75", 3 returned "Standard shipping $5.95", and 3 returned "Shipping calculated at checkout". The page has conflicting shipping messages in the footer vs. product section.</p>
             <div class="sample-fix">
               <strong style="color:#4ade80;">Fix:</strong> Consolidate shipping information into one visible location on the product page. Add a <code>shippingDetails</code> block to your JSON-LD Product. Remove the footer "Free over $75" text if the product page says "calculated at checkout" — agents read both and get confused.
             </div>
@@ -260,7 +260,7 @@
     <div class="sample-section">
       <div class="card">
         <h2>Structural Checks (sample)</h2>
-        <p style="color:var(--text-muted); margin-bottom:1rem;">32 structural checks also included. Here are a few from the full report.</p>
+        <p style="color:var(--text-muted); margin-bottom:1rem;">{{ check_counts.free }} structural checks also included. Here are a few from the full report.</p>
 
         <div class="sample-check">
           <div class="sample-check-header">
@@ -302,14 +302,14 @@
           </div>
         </div>
 
-        <p style="color:var(--text-muted); font-size:0.9rem; margin-top:1rem;">+ 29 more structural checks covering robots.txt, llms.txt, page speed, crawler blocking, 8 commerce protocols, cart API, guest checkout, admin exposure, and more.</p>
+        <p style="color:var(--text-muted); font-size:0.9rem; margin-top:1rem;">+ {{ check_counts.free - 3 }} more structural checks covering robots.txt, llms.txt, page speed, crawler blocking, 8 commerce protocols, cart API, guest checkout, admin exposure, and more.</p>
       </div>
     </div>
 
     <!-- CTA -->
     <div class="card paywall-card" style="text-align:center;">
       <h2>Get this for your store</h2>
-      <p style="color:var(--text-muted); max-width:500px; margin:0 auto 1rem;">42 checks, real AI agent testing, browser flow traces, fix recipes, revenue impact estimate, and white-label reports. Credit packs start at $199 for 10 scans.</p>
+      <p style="color:var(--text-muted); max-width:500px; margin:0 auto 1rem;">{{ check_counts.total }} checks, real AI agent testing, browser flow traces, fix recipes, revenue impact estimate, and white-label reports. Credit packs start at $199 for 10 scans.</p>
       <div style="display:flex; flex-direction:column; align-items:center; gap:0.75rem;">
         <a href="/agency" class="btn-pay" style="display:inline-block; text-decoration:none; font-size:1.1rem; padding:0.85rem 2rem;">Create agency account</a>
         <span style="font-size:0.85rem; color:var(--text-muted);">or <a href="/#scan-top" style="color:var(--accent);">start with a free preview</a></span>
