@@ -2139,6 +2139,18 @@ def sitemap_xml():
     return Response(body, mimetype="application/xml")
 
 
+@app.route("/google<token>.html")
+def google_site_verification(token):
+    """Search Console HTML-file verification. GOOGLE_SITE_VERIFICATION holds the
+    file name(s) Google issues, comma-separated (e.g. google0123abcd.html)."""
+    allowed = {n.strip() for n in os.environ.get("GOOGLE_SITE_VERIFICATION", "").split(",")
+               if n.strip()}
+    name = f"google{token}.html"
+    if name not in allowed:
+        abort(404)
+    return Response(f"google-site-verification: {name}", mimetype="text/html")
+
+
 @app.route("/llms.txt")
 def llms_txt():
     base = _site_url()

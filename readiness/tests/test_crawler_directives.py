@@ -107,3 +107,12 @@ def test_site_url_env_overrides_host(client, monkeypatch):
     assert '<link rel="canonical" href="https://new.example/agency">' in \
         client.get("/agency").get_data(as_text=True)
     assert f'href="https://new.example/r/{FREE}"' in client.get(f"/r/{FREE}").get_data(as_text=True)
+
+
+def test_google_verification_file(client, monkeypatch):
+    assert client.get("/google0df5d3fdcd93d5c7.html").status_code == 404  # unset
+    monkeypatch.setenv("GOOGLE_SITE_VERIFICATION", "googleaaaa.html, google0df5d3fdcd93d5c7.html")
+    resp = client.get("/google0df5d3fdcd93d5c7.html")
+    assert resp.status_code == 200
+    assert resp.get_data(as_text=True) == "google-site-verification: google0df5d3fdcd93d5c7.html"
+    assert client.get("/google1234.html").status_code == 404
