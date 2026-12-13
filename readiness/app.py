@@ -42,7 +42,8 @@ load_dotenv(pathlib.Path(__file__).resolve().parent.parent / ".env")
 import functools
 from html import escape as _html_escape
 from flask import (Flask, Response, abort, jsonify, redirect, render_template,
-                   render_template_string, request, send_file, send_from_directory, session, url_for)
+                   g, render_template_string, request, send_file, send_from_directory, session,
+                   url_for)
 from werkzeug.security import generate_password_hash, check_password_hash
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -2078,6 +2079,87 @@ def _security_headers(response):
     return response
 
 
+# ---- Crawler directives: canonical URLs, noindex, robots/sitemap/llms.txt ----
+# Every URL is built from _site_url(), so a domain move is one env var
+# (SITE_URL) plus a 301 from the old host — nothing hard-codes the host.
+
+# Marketing pages search engines may index. Everything else is noindex by
+# default (allowlist), so new routes start private.
+INDEXABLE_ENDPOINTS = ("index", "agency_landing", "sample_report",
+                       "leaderboard_page", "agent_traffic_page")
+SITEMAP_ENDPOINTS = ("index", "agency_landing", "sample_report",
+                     "leaderboard_page", "agent_traffic_page")
+
+
+def _site_url() -> str:
+    """Public origin, no trailing slash. SITE_URL pins it; else the request host."""
+    return (os.environ.get("SITE_URL") or request.host_url).rstrip("/")
+
+
+@app.context_processor
+def _inject_canonical_url():
+    # Views that pass canonical_url explicitly (share, trace) take precedence.
+    return {"canonical_url": _site_url() + request.path}
+
+
+@app.after_request
+def _robots_header(response):
+    """noindex everything except marketing pages and public free-scan reports.
+    Paid/agency reports are reachable by link only and must never be indexed."""
+    if not (request.endpoint in INDEXABLE_ENDPOINTS or g.get("indexable_scan")):
+        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
+    return response
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    # Private pages are NOT disallowed here on purpose: a crawler must be able
+    # to fetch them to see their noindex header. Only crawl-waste is blocked.
+    body = "\n".join([
+        "User-agent: *",
+        "Disallow: /api/",
+        "Disallow: /scan",
+        "Disallow: /paid-scan-stream/",
+        "",
+        f"Sitemap: {_site_url()}/sitemap.xml",
+        "",
+    ])
+    return Response(body, mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    from xml.sax.saxutils import escape
+    base = _site_url()
+    urls = "".join(f"  <url><loc>{escape(base + url_for(ep))}</loc></url>\n"
+                   for ep in SITEMAP_ENDPOINTS)
+    body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            f"{urls}</urlset>\n")
+    return Response(body, mimetype="application/xml")
+
+
+@app.route("/llms.txt")
+def llms_txt():
+    base = _site_url()
+    counts = _check_counts()
+    body = f"""# Agent-A
+
+> Tests how well AI shopping agents can read, extract from, interact with, and stay safe on a product page. Paste a product URL; get a readiness score with evidence for each check.
+
+The check pack has {counts['total']} checks. The free scan runs {counts['free']} of them; paid and agency scans add an AI shopper that extracts price, availability and policies over repeated runs, and browser-agent flows that try to add to cart and reach checkout.
+
+## Pages
+
+- [Scanner]({base}{url_for('index')}): run a free scan on any product page
+- [For agencies]({base}{url_for('agency_landing')}): white-label AI shopping audits for client stores
+- [Sample report]({base}{url_for('sample_report')}): what a full report contains
+- [Leaderboard]({base}{url_for('leaderboard_page')}): scores of scanned stores
+- [AI agent traffic]({base}{url_for('agent_traffic_page')}): which AI agents visit online stores
+"""
+    return Response(body, mimetype="text/plain")
+
+
 @app.after_request
 def _record_page_view(response):
     try:
@@ -2420,6 +2502,7 @@ def share(scan_id):
     data = _load_scan(scan_id)
     if not data:
         abort(404)
+    g.indexable_scan = _is_public_scan(data)
 
     score = data.get("readiness_score")
     domain = _domain_from_url(data.get("meta", {}).get("target", ""))
@@ -2446,7 +2529,7 @@ def share(scan_id):
 
     # OG image URL
     og_image_url = request.host_url.rstrip("/") + url_for("share_og_image", scan_id=scan_id)
-    canonical_url = request.host_url.rstrip("/") + url_for("share", scan_id=scan_id)
+    canonical_url = _site_url() + url_for("share", scan_id=scan_id)
 
     # Readable vs Shoppable
     rs_scores = _readable_shoppable_scores(results)
@@ -2520,6 +2603,7 @@ def share_trace(scan_id):
     data = _load_scan(scan_id)
     if not data:
         abort(404)
+    g.indexable_scan = _is_public_scan(data)
 
     results = data.get("results", [])
     domain = _domain_from_url(data.get("meta", {}).get("target", ""))
@@ -2555,7 +2639,7 @@ def share_trace(scan_id):
     else:
         og_desc = f"{domain} — AI shopping agent trace"
 
-    canonical_url = request.host_url.rstrip("/") + url_for("share_trace", scan_id=scan_id)
+    canonical_url = _site_url() + url_for("share_trace", scan_id=scan_id)
 
     agency_name = data.get("meta", {}).get("agency_name", "")
 
