@@ -49,7 +49,8 @@ def test_json_ld_valid(client, path, ld_type):
 def test_social_tags(client, path):
     html = _html(client, path)
     assert f'<meta property="og:url" content="http://localhost{path}">' in html
-    assert '<meta name="twitter:card" content="summary">' in html
+    assert '<meta name="twitter:card" content="summary_large_image">' in html
+    assert re.search(r'<meta property="og:image" content="http://localhost/static/og-default\.png\?v=[0-9a-f]{10}">', html)
 
 
 @pytest.mark.parametrize("path", ["/leaderboard", "/agent-traffic"])
@@ -61,3 +62,51 @@ def test_meta_description_and_brand(client, path):
 
 def test_homepage_links_agency_page(client):
     assert 'href="/agency"' in _html(client, "/")
+
+
+def test_og_image_and_favicon_served(client):
+    png = client.get("/static/og-default.png")
+    assert png.status_code == 200 and png.mimetype == "image/png"
+    from PIL import Image
+    import io
+    assert Image.open(io.BytesIO(png.data)).size == (1200, 630)
+    ico = client.get("/favicon.ico")
+    assert ico.status_code == 301 and "/static/favicon.svg" in ico.headers["Location"]
+    assert 'rel="icon"' in _html(client, "/")
+
+
+def test_static_urls_versioned_and_cached(client):
+    html = _html(client, "/")
+    assert re.search(r'/static/style\.css\?v=[0-9a-f]{10}"', html)
+    resp = client.get("/static/style.css")
+    assert "max-age=31536000" in resp.headers.get("Cache-Control", "")
+
+
+def test_unknown_leaderboard_vertical_404(client):
+    assert client.get("/leaderboard/zzz-not-a-vertical").status_code == 404
+    assert client.get("/leaderboard").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/", "/agency", "/sample-report", "/leaderboard", "/agent-traffic"])
+def test_shared_footer_links(client, path):
+    html = _html(client, path)
+    footer = html[html.rindex("<footer>"):]
+    for href in ('href="/"', 'href="/agency"', 'href="/sample-report"', 'href="/leaderboard"', 'href="/agent-traffic"'):
+        assert href in footer, (path, href)
+
+
+def test_login_and_register_have_h1(client):
+    assert "<h1" in _html(client, "/agency/login")
+    assert "<h1" in _html(client, "/agency/register")
+
+
+def test_leaderboard_rows_server_rendered(client, monkeypatch):
+    scan = {"scan_id": "abcdefabcdef", "readiness_score": 72, "results": [],
+            "meta": {"target": "https://shop.example/products/x", "vertical": "apparel"}}
+    import leaderboard as lb
+    monkeypatch.setattr(lb, "load_all_scans", lambda: [scan])
+    monkeypatch.setitem(appmod._leaderboard_cache, "ts", 0)
+    html = _html(client, "/leaderboard")
+    body = html[html.index('<tbody id="lb-body">'):html.index("</tbody>")]
+    assert '<a href="/r/abcdefabcdef">shop.example</a>' in body
+    assert client.get("/leaderboard/apparel").status_code == 200

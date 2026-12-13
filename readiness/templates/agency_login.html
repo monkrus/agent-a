@@ -29,6 +29,7 @@
       color: var(--red); padding: 0.6rem 0.9rem; border-radius: 6px; margin-bottom: 1rem;
       font-size: 0.9rem; }
   </style>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
   <nav class="top-nav">
@@ -42,7 +43,7 @@
 
   <div class="container">
     <div class="card auth-card">
-      <h2>Agency Login</h2>
+      <h1 style="font-size:1.15rem; margin-bottom:0.75rem;">Agency Login</h1>
       {% if error %}
       <div class="error-msg">{{ error }}</div>
       {% endif %}

@@ -74,6 +74,7 @@
       .lb-table { font-size: 0.8rem; }
     }
   </style>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
   <div class="container">
@@ -137,7 +138,20 @@
             <th class="sortable" data-col="weakness" data-type="string" onclick="sortTable('weakness')">Top Weakness <span class="sort-arrow">&#9650;</span></th>
           </tr>
         </thead>
-        <tbody id="lb-body"></tbody>
+        <tbody id="lb-body">
+          {# Server-rendered so crawlers and no-JS visitors see the table; JS re-renders with sorting/paging. #}
+          {% for e in entries %}
+          <tr>
+            <td class="lb-rank">{{ e.rank }}</td>
+            <td class="lb-domain">{% if e.scan_id %}<a href="{{ url_for('share', scan_id=e.scan_id) }}">{{ e.domain }}</a>{% else %}{{ e.domain }}{% endif %}</td>
+            <td class="lb-score {{ 'score-good' if e.score >= 80 else 'score-ok' if e.score >= 50 else 'score-bad' }}">{{ e.score }}</td>
+            <td class="lb-bar-cell"><div class="lb-bar"><div class="lb-bar-fill {{ 'lb-bar-good' if e.score >= 80 else 'lb-bar-ok' if e.score >= 50 else 'lb-bar-bad' }}" style="width:{{ e.score }}%"></div></div></td>
+            <td class="lb-sub">{{ e.readable }}</td>
+            <td class="lb-sub">{{ e.shoppable }}</td>
+            <td class="lb-weakness">{{ e.weakness or '' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
       </table>
       <div class="lb-pagination" id="lb-pagination"></div>
     </div>
@@ -148,9 +162,7 @@
       <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run a Shopping Test</a>
     </div>
 
-    <footer>
-      <p>agent-a &middot; AI shopping test</p>
-    </footer>
+    {% include "_footer.html" %}
   </div>
 
   <script>

@@ -142,13 +142,14 @@
       a { color: #222; text-decoration: none; }
     }
   </style>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
   <div class="container">
     <header>
       <a href="{{ url_for('results', scan_id=scan_id) }}" class="back-link">&larr; Back to full report</a>
       <div class="trace-hero">
-        <h1>AI Agent Shopping Test</h1>
+        <h1>AI Agent Shopping Test: {{ domain }}</h1>
         <p>Watch what happened when an AI agent tried to buy from <strong>{{ domain }}</strong></p>
       </div>
     </header>

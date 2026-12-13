@@ -58,6 +58,28 @@ import emailer             # noqa: E402
 from shopper import ask_batch_detailed  # noqa: E402
 
 app = Flask(__name__)
+# Static files are cache-busted with ?v=<content hash> (see _static_version),
+# so browsers may keep them for a year.
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 31536000
+
+_static_hashes: dict = {}
+
+
+@app.url_defaults
+def _static_version(endpoint, values):
+    """Append ?v=<hash of the file> to every url_for('static', ...)."""
+    if endpoint != "static" or "filename" not in values or "v" in values:
+        return
+    fn = values["filename"]
+    if fn not in _static_hashes:
+        import hashlib
+        path = pathlib.Path(app.static_folder) / fn
+        try:
+            _static_hashes[fn] = hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+        except OSError:
+            _static_hashes[fn] = ""
+    if _static_hashes[fn]:
+        values["v"] = _static_hashes[fn]
 
 
 @app.template_filter("timestamp_to_date")
@@ -2108,7 +2130,7 @@ def _site_url() -> str:
 @app.context_processor
 def _inject_canonical_url():
     # Views that pass canonical_url explicitly (share, trace) take precedence.
-    return {"canonical_url": _site_url() + request.path}
+    return {"canonical_url": _site_url() + request.path, "site_url": _site_url()}
 
 
 @app.after_request
@@ -2120,6 +2142,11 @@ def _robots_header(response):
     elif not (request.endpoint in INDEXABLE_ENDPOINTS or g.get("indexable_scan")):
         response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
     return response
+
+
+@app.route("/favicon.ico")
+def favicon_ico():
+    return redirect(url_for("static", filename="favicon.svg"), code=301)
 
 
 @app.route("/robots.txt")
@@ -2806,6 +2833,8 @@ def leaderboard_page(vertical=None):
                                                  if _is_public_scan(s)])
     scans = _leaderboard_cache["scans"]
     if not scans:
+        if vertical:
+            abort(404)
         return render_template("leaderboard.html", entries=[], verticals=[],
                                vertical=None, avg_score=0, avg_readable=0,
                                avg_shoppable=0)
@@ -2838,8 +2867,10 @@ def leaderboard_page(vertical=None):
             "vertical": scan_vertical,
         })
 
-    # Filter by vertical if specified
+    # Filter by vertical if specified; unknown verticals are 404, not empty pages
     if vertical:
+        if vertical not in verticals_set:
+            abort(404)
         entries = [e for e in entries if e["vertical"] == vertical]
 
     # Sort by score descending

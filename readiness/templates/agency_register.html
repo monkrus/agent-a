@@ -30,6 +30,7 @@
       font-size: 0.9rem; }
     .form-hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; }
   </style>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
   <nav class="top-nav">
@@ -43,7 +44,7 @@
 
   <div class="container">
     <div class="card auth-card">
-      <h2>Create Agency Account</h2>
+      <h1 style="font-size:1.15rem; margin-bottom:0.75rem;">Create Agency Account</h1>
       {% if error %}
       <div class="error-msg">{{ error }}</div>
       {% endif %}

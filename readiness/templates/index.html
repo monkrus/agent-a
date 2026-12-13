@@ -27,6 +27,7 @@
   } | tojson }}
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
   <!-- NAV -->
@@ -438,9 +439,7 @@
     <div id="fn1" style="max-width:700px;margin:0 auto;padding:0 1rem 1rem;">
       <p style="font-size:0.75rem;color:var(--text-muted);"><sup>1</sup> Salesforce, <em>Shopping Index Q1 2025</em>: 393% YoY growth in AI-referred retail traffic; Adobe, <em>Digital Economy Index 2025</em>: AI-referred visits convert at 42% higher rate than traditional search.</p>
     </div>
-    <footer>
-      <p>agent&#8209;a &middot; built by <a href="https://github.com/monkrus" style="color:var(--text-muted);">Sergei Stadnik</a></p>
-    </footer>
+    {% include "_footer.html" %}
   </div>
 </body>
 </html>

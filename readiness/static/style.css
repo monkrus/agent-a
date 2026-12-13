@@ -742,3 +742,7 @@ footer {
   .stat-row { gap: 1rem; }
   .steps { gap: 0.75rem; }
 }
+
+.footer-links { margin-bottom: 0.5rem; }
+.footer-links a { color: var(--text-muted); }
+.footer-links a:hover { color: var(--text); }
