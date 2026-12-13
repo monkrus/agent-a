@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% set page_title = "All " ~ total ~ " AI shopping agent readiness checks — Agent-A" %}
+  {% set page_desc = "Every check Agent-A runs on a product page: what passes, what fails, and how to fix it. " ~ free ~ " run in the free scan." %}
+  <title>{{ page_title }}</title>
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <style>
+    .check-row { display:flex; gap:0.75rem; align-items:baseline; padding:0.5rem 0; border-bottom:1px solid var(--border); }
+    .check-row:last-child { border-bottom:none; }
+    .check-id { font-family:ui-monospace, monospace; font-size:0.8rem; color:var(--text-muted); min-width:4.5rem; }
+    .check-row a { color:var(--text); text-decoration:none; flex:1; }
+    .check-row a:hover { color:var(--accent); }
+    .check-tag { font-size:0.75rem; color:var(--text-muted); white-space:nowrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>All {{ total }} AI shopping agent readiness checks</h1>
+      <p class="subtitle">What Agent-A tests on a product page, grouped by what an AI shopping agent needs. {{ free }} checks run in the free scan; the rest need the full scan (AI shopper and browser agent).</p>
+    </header>
+
+    {% for name, checks in groups %}{% if checks %}
+    <div class="card">
+      <h2>{{ name }} <span class="check-tag">({{ checks|length }})</span></h2>
+      {% for c in checks %}
+      <div class="check-row">
+        <span class="check-id">{{ c.id }}</span>
+        <a href="{{ url_for('check_page', check_slug=c.slug) }}">{{ c.title }}</a>
+        <span class="check-tag">{{ c.kind }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}{% endfor %}
+
+    <div class="card" style="text-align:center;">
+      <h2>Run these checks on your store</h2>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run the free scan</a>
+    </div>
+
+    {% include "_footer.html" %}
+  </div>
+</body>
+</html>

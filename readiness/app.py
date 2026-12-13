@@ -2108,9 +2108,10 @@ def _security_headers(response):
 # Marketing pages search engines may index. Everything else is noindex by
 # default (allowlist), so new routes start private.
 INDEXABLE_ENDPOINTS = ("index", "agency_landing", "sample_report",
-                       "leaderboard_page", "agent_traffic_page")
+                       "leaderboard_page", "agent_traffic_page",
+                       "checks_index", "check_page")
 SITEMAP_ENDPOINTS = ("index", "agency_landing", "sample_report",
-                     "leaderboard_page", "agent_traffic_page")
+                     "leaderboard_page", "agent_traffic_page", "checks_index")
 
 
 def _is_non_production() -> bool:
@@ -2171,8 +2172,9 @@ def robots_txt():
 def sitemap_xml():
     from xml.sax.saxutils import escape
     base = _site_url()
-    urls = "".join(f"  <url><loc>{escape(base + url_for(ep))}</loc></url>\n"
-                   for ep in SITEMAP_ENDPOINTS)
+    paths = [url_for(ep) for ep in SITEMAP_ENDPOINTS]
+    paths += [url_for("check_page", check_slug=c["slug"]) for c in _public_checks()]
+    urls = "".join(f"  <url><loc>{escape(base + path)}</loc></url>\n" for path in paths)
     body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             f"{urls}</urlset>\n")
@@ -2208,6 +2210,7 @@ The check pack has {counts['total']} checks. The free scan runs {counts['free']}
 - [Sample report]({base}{url_for('sample_report')}): what a full report contains
 - [Leaderboard]({base}{url_for('leaderboard_page')}): scores of scanned stores
 - [AI agent traffic]({base}{url_for('agent_traffic_page')}): which AI agents visit online stores
+- [All checks]({base}{url_for('checks_index')}): every check, what passes, what fails, how to fix it
 """
     return Response(body, mimetype="text/plain")
 
@@ -2940,6 +2943,58 @@ def _infer_vertical(domain):
         if not _VERTICAL_DOMAINS:
             _VERTICAL_DOMAINS["_loaded"] = ""  # sentinel to avoid re-reading
     return _VERTICAL_DOMAINS.get(domain.lower(), "")
+
+
+# ---- Public check reference pages (/checks, /checks/rdy-0NN) ----------------
+# Everything shown comes from the public check YAML (title, expect, fail_if,
+# severity, weight, fix one-liner). Full fix recipes stay in agent-a-private.
+CHECK_GROUPS = [("access", "Agent access"), ("data", "Product data"),
+                ("extraction", "AI understanding"), ("interaction", "Interaction"),
+                ("security", "Security & trust"), ("protocols", "Protocol discovery")]
+CHECK_KIND_LABELS = {"static": "Free scan", "shopper": "Full scan (AI shopper)",
+                     "browser": "Full scan (browser agent)"}
+
+
+def _public_checks() -> list[dict]:
+    _, _, checks = _load_checks()
+    group_names = dict(CHECK_GROUPS)
+    out = []
+    for c in checks:
+        layer = _check_layer(c["id"])
+        out.append({
+            "id": c["id"], "slug": c["id"].lower(), "title": c["title"],
+            "expect": c.get("expect", ""), "fail_if": c.get("fail_if", ""),
+            "fix": c.get("fix", ""), "severity": c.get("severity_if_fail", ""),
+            "weight": c.get("weight", 0), "kind": CHECK_KIND_LABELS.get(c.get("type"), ""),
+            "free": c.get("type") == "static", "layer": layer,
+            "group": group_names.get(layer, "Other"),
+        })
+    return out
+
+
+@app.route("/checks")
+def checks_index():
+    checks = _public_checks()
+    groups = [(name, [c for c in checks if c["layer"] == key]) for key, name in CHECK_GROUPS]
+    other = [c for c in checks if c["layer"] not in dict(CHECK_GROUPS)]
+    if other:
+        groups.append(("Other", other))
+    return render_template("checks.html", groups=groups, total=len(checks),
+                           free=sum(c["free"] for c in checks))
+
+
+@app.route("/checks/<check_slug>")
+def check_page(check_slug):
+    if check_slug != check_slug.lower():
+        return redirect(url_for("check_page", check_slug=check_slug.lower()), code=301)
+    checks = _public_checks()
+    idx = next((i for i, c in enumerate(checks) if c["slug"] == check_slug), None)
+    if idx is None:
+        abort(404)
+    return render_template("check.html", check=checks[idx],
+                           prev_check=checks[idx - 1] if idx > 0 else None,
+                           next_check=checks[idx + 1] if idx + 1 < len(checks) else None,
+                           total=len(checks))
 
 
 @app.route("/sample-report")

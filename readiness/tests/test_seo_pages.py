@@ -132,3 +132,33 @@ def test_trace_screenshots_served_as_files(client, tmp_path):
     for bad in ("/r/fedcbafedcba/shot/RDY-017/1.jpg", "/r/fedcbafedcba/shot/RDY-017/5.jpg",
                 "/r/fedcbafedcba/shot/RDY-999/0.jpg", "/r/000000000000/shot/RDY-017/0.jpg"):
         assert client.get(bad).status_code == 404, bad
+
+
+def test_checks_index_lists_every_check(client):
+    import yaml
+    checks = yaml.safe_load(appmod.CHECKS_PATH.read_text(encoding="utf-8"))["checks"]
+    html = _html(client, "/checks")
+    for c in checks:
+        assert f'href="/checks/{c["id"].lower()}"' in html, c["id"]
+    assert f"All {len(checks)} AI shopping agent readiness checks" in html
+    assert "noindex" not in client.get("/checks").headers.get("X-Robots-Tag", "")
+
+
+def test_check_page_content_comes_from_yaml(client):
+    import yaml
+    checks = {c["id"]: c for c in yaml.safe_load(appmod.CHECKS_PATH.read_text(encoding="utf-8"))["checks"]}
+    c = checks["RDY-049"]
+    resp = client.get("/checks/rdy-049")
+    assert resp.status_code == 200 and "noindex" not in resp.headers.get("X-Robots-Tag", "")
+    html = resp.get_data(as_text=True)
+    from markupsafe import escape
+    for field in ("title", "expect", "fail_if", "fix"):
+        assert str(escape(c[field])) in html, field
+    assert '<link rel="canonical" href="http://localhost/checks/rdy-049">' in html
+
+
+def test_check_page_redirects_and_404s(client):
+    resp = client.get("/checks/RDY-049")
+    assert resp.status_code == 301 and resp.headers["Location"].endswith("/checks/rdy-049")
+    assert client.get("/checks/rdy-999").status_code == 404
+    assert client.get("/checks/not-a-check").status_code == 404

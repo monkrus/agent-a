@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% set page_title = check.title ~ " (" ~ check.id ~ ") — Agent-A" %}
+  {% set page_desc = check.expect|truncate(155, True, "…") %}
+  <title>{{ page_title }}</title>
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <style>
+    .check-meta { display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem; }
+    .check-meta span { font-size:0.8rem; color:var(--text-muted); border:1px solid var(--border); border-radius:4px; padding:0.15rem 0.5rem; }
+    .check-nav { display:flex; justify-content:space-between; gap:1rem; font-size:0.9rem; }
+    .check-nav a { color:var(--accent); text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <p style="font-size:0.85rem;"><a href="{{ url_for('checks_index') }}" style="color:var(--text-muted);">&larr; All {{ total }} checks</a></p>
+    <header>
+      <h1>{{ check.title }}</h1>
+      <div class="check-meta">
+        <span>{{ check.id }}</span>
+        <span>{{ check.group }}</span>
+        <span>{{ check.kind }}</span>
+        <span>Severity if it fails: {{ check.severity }}</span>
+        <span>Weight: {{ check.weight }} of 100</span>
+      </div>
+    </header>
+
+    <div class="card">
+      <h2>What passes</h2>
+      <p>{{ check.expect }}</p>
+    </div>
+
+    <div class="card">
+      <h2>What fails</h2>
+      <p>{{ check.fail_if }}</p>
+    </div>
+
+    <div class="card">
+      <h2>How to fix it</h2>
+      <p>{{ check.fix }}</p>
+    </div>
+
+    <div class="card" style="text-align:center;">
+      {% if check.free %}
+      <h2>Does your product page pass?</h2>
+      <p class="subtitle">This check runs in the free scan.</p>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run the free scan</a>
+      {% else %}
+      <h2>Does your product page pass?</h2>
+      <p class="subtitle">This check runs in the full scan.</p>
+      <a href="{{ url_for('agency_landing') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">See full scans</a>
+      {% endif %}
+    </div>
+
+    <nav class="check-nav card" aria-label="Other checks">
+      {% if prev_check %}<a href="{{ url_for('check_page', check_slug=prev_check.slug) }}">&larr; {{ prev_check.id }}: {{ prev_check.title }}</a>{% else %}<span></span>{% endif %}
+      {% if next_check %}<a href="{{ url_for('check_page', check_slug=next_check.slug) }}">{{ next_check.id }}: {{ next_check.title }} &rarr;</a>{% endif %}
+    </nav>
+
+    {% include "_footer.html" %}
+  </div>
+</body>
+</html>
