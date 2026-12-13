@@ -2109,9 +2109,11 @@ def _security_headers(response):
 # default (allowlist), so new routes start private.
 INDEXABLE_ENDPOINTS = ("index", "agency_landing", "sample_report",
                        "leaderboard_page", "agent_traffic_page",
-                       "checks_index", "check_page")
+                       "checks_index", "check_page", "how_it_compares",
+                       "blog_index", "blog_store_agent")
 SITEMAP_ENDPOINTS = ("index", "agency_landing", "sample_report",
-                     "leaderboard_page", "agent_traffic_page", "checks_index")
+                     "leaderboard_page", "agent_traffic_page", "checks_index",
+                     "how_it_compares", "blog_index", "blog_store_agent")
 
 
 def _is_non_production() -> bool:
@@ -2211,6 +2213,8 @@ The check pack has {counts['total']} checks. The free scan runs {counts['free']}
 - [Leaderboard]({base}{url_for('leaderboard_page')}): scores of scanned stores
 - [AI agent traffic]({base}{url_for('agent_traffic_page')}): which AI agents visit online stores
 - [All checks]({base}{url_for('checks_index')}): every check, what passes, what fails, how to fix it
+- [How it compares]({base}{url_for('how_it_compares')}): static checks vs agent runs vs repeated extraction vs store-agent answers
+- [Blog]({base}{url_for('blog_index')}): tests of how AI shopping agents read and talk to stores
 """
     return Response(body, mimetype="text/plain")
 
@@ -2995,6 +2999,31 @@ def check_page(check_slug):
                            prev_check=checks[idx - 1] if idx > 0 else None,
                            next_check=checks[idx + 1] if idx + 1 < len(checks) else None,
                            total=len(checks))
+
+
+@app.route("/how-it-compares")
+def how_it_compares():
+    _, _, checks = _load_checks()
+    return render_template("how_it_compares.html", counts=_check_counts(),
+                           browser_checks=sum(c.get("type") == "browser" for c in checks),
+                           shopper_runs=_paid_scan_n())
+
+
+BLOG_POSTS = [
+    {"endpoint": "blog_store_agent", "date": "December 13, 2026",
+     "title": "I asked two Shopify stores' own AI agents what shipping costs. Neither could answer.",
+     "summary": "Both stores' AI agents, asked over UCP, missed shipping details their websites showed."},
+]
+
+
+@app.route("/blog")
+def blog_index():
+    return render_template("blog_index.html", posts=BLOG_POSTS)
+
+
+@app.route("/blog/ask-the-store-agent")
+def blog_store_agent():
+    return render_template("blog_store_agent.html")
 
 
 @app.route("/sample-report")

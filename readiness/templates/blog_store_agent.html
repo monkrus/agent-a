@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% set page_title = "I asked two Shopify stores' own AI agents what shipping costs. Neither could answer. — Agent-A" %}
+  {% set page_desc = "A test of Shopify stores' own AI agents over UCP: both missed shipping details that their websites showed. What merchants can check." %}
+  <title>{{ page_title }}</title>
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <script type="application/ld+json">
+  {{ {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": "I asked two Shopify stores' own AI agents what shipping costs. Neither could answer.",
+    "description": page_desc,
+    "url": canonical_url,
+    "datePublished": "2026-12-13",
+    "author": {"@type": "Person", "name": "Sergei Stadnik"},
+    "publisher": {"@type": "Organization", "name": "Agent-A"}
+  } | tojson }}
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <style>
+    article { line-height: 1.7; }
+    article h2 { margin-top: 2rem; }
+    article p, article li { color: var(--text); }
+    article blockquote { border-left: 3px solid var(--accent); margin: 1rem 0; padding: 0.25rem 1rem; color: var(--text-muted); }
+    .post-meta { font-size: 0.85rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <p style="font-size:0.85rem;"><a href="{{ url_for('blog_index') }}" style="color:var(--text-muted);">&larr; Blog</a></p>
+    <article class="card">
+      <header>
+        <h1>I asked two Shopify stores' own AI agents what shipping costs. Neither could answer.</h1>
+        <p class="post-meta">Sergei Stadnik &middot; December 13, 2026 &middot; tests run December 9–12, 2026</p>
+      </header>
+
+      <p>And the information was already on their websites. Here's what I found.</p>
+
+      <p>When we talk about AI shopping agents, we usually imagine an AI reading product pages, comparing prices, and recommending products. But there's another way this is happening: <strong>AI agents talking directly to a store's own AI agent.</strong></p>
+
+      <p>There are three emerging ways AI can interact with online stores:</p>
+      <ol>
+        <li><strong>Agent → Website:</strong> AI reads product pages, just like a human shopper.</li>
+        <li><strong>Agent → Store's Agent:</strong> AI asks the merchant's own agent questions and receives structured answers.</li>
+        <li><strong>Agent → Broker → Stores:</strong> An intermediary agent collects information from multiple merchants.</li>
+      </ol>
+      <p>Most AI-readiness tools focus on the first scenario. I wanted to test the second.</p>
+
+      <h2>The infrastructure already exists</h2>
+      <p>The Universal Commerce Protocol (UCP), which Shopify stores support, lets stores publish machine-readable information about their commerce capabilities.</p>
+      <p>I checked 41 Shopify stores on December 12. <strong>38 already published a UCP profile.</strong></p>
+      <p>I then tested the <code>ask_business</code> capability, which allows an AI agent to ask questions about a store, its products, policies, and services. I connected using my own published agent profile, signed requests with an ECDSA key, and asked two basic customer questions:</p>
+      <ul>
+        <li>What's your return policy?</li>
+        <li>How much does standard shipping cost, and how long does delivery take?</li>
+      </ul>
+      <p>Then I compared the answers against the actual store websites.</p>
+
+      <h2>Finding #1: A DTC shoe brand</h2>
+      <p>I asked about returns. The agent correctly identified the 30-day return window and the $7.99 mail-in return fee. Good.</p>
+      <p>Then I asked about shipping. The response:</p>
+      <blockquote>"The store's information does not specify the standard shipping cost or delivery timeframe."</blockquote>
+      <p>But the store's website listed:</p>
+      <ul>
+        <li>Free shipping: 5–8 business days.</li>
+        <li>Standard shipping: $8, 3–5 business days.</li>
+        <li>Expedited shipping: $25, 2–3 business days.</li>
+      </ul>
+      <p>The site itself labels the $8 option "Standard", so the question matched the store's own wording. <strong>The information existed. The store's own AI agent couldn't provide it.</strong></p>
+
+      <h2>Finding #2: A large apparel brand</h2>
+      <p>The shipping answer was similar: the agent couldn't identify the standard shipping cost or delivery time. However, the store's website displayed:</p>
+      <blockquote>"Free Shipping on Domestic Orders $75+"</blockquote>
+      <p>The agent also missed an important distinction in the return policy: the website offered an extended holiday return window through February 1, 2027, while the agent only mentioned the standard 30-day policy.</p>
+      <p>Again, the information was available to shoppers, but the AI agent didn't communicate it accurately.</p>
+
+      <h2>Why does this matter?</h2>
+      <p>Imagine an AI shopping assistant comparing five stores for a customer. It asks each store about shipping. Four provide clear answers. One says the information isn't specified. Which store is likely to make it into the recommendation?</p>
+      <p>The merchant might have competitive prices, excellent products, and free shipping over $75. But if the AI agent cannot communicate those advantages, they effectively disappear from the AI shopping experience.</p>
+      <p><strong>Being visible to AI and being understood by AI are two different things.</strong></p>
+
+      <h2>What should Shopify merchants do?</h2>
+      <ol>
+        <li>Test your own store's AI agent. Ask it the five most common questions your customers ask.</li>
+        <li>Check that shipping rates, delivery estimates, and return conditions appear in your formal Shopify policies, not only on custom pages or banners. I haven't confirmed that this is why the agents missed them, but it's the first thing to rule out.</li>
+        <li>Don't assume that information displayed on your website is automatically available to an AI agent through a commerce protocol.</li>
+      </ol>
+
+      <h2>A few technical caveats</h2>
+      <p>This was a two-store comparison, not a large-scale study. I tested the stores initially on December 9–10 and repeated the checks on December 12. All quoted responses are from December 12.</p>
+      <p>I don't yet know whether the missing information is caused by policy-page selection, custom-page accessibility, or another part of the agent's information retrieval process. That's the next thing I want to investigate.</p>
+      <p>If you operate a Shopify store, try asking your own AI agent about shipping and returns. I'd be interested to hear what it says.</p>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:2rem 0;">
+      <p>I'm building <a href="{{ url_for('index') }}" style="color:var(--accent);">Agent-A</a>, a tool that tests what AI shopping agents actually see, understand, and retrieve from online stores. The idea is simple: <strong>what the AI agent says vs. what your website actually says.</strong> Agent-A runs this store-agent comparison as check <a href="{{ url_for('check_page', check_slug='rdy-049') }}" style="color:var(--accent);">RDY-049</a>.</p>
+    </article>
+
+    {% include "_footer.html" %}
+  </div>
+</body>
+</html>

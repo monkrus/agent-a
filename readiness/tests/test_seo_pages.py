@@ -162,3 +162,33 @@ def test_check_page_redirects_and_404s(client):
     assert resp.status_code == 301 and resp.headers["Location"].endswith("/checks/rdy-049")
     assert client.get("/checks/rdy-999").status_code == 404
     assert client.get("/checks/not-a-check").status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/how-it-compares", "/blog", "/blog/ask-the-store-agent"])
+def test_content_pages_indexable(client, path):
+    resp = client.get(path)
+    assert resp.status_code == 200
+    assert "noindex" not in resp.headers.get("X-Robots-Tag", "")
+    assert f'<link rel="canonical" href="http://localhost{path}">' in resp.get_data(as_text=True)
+
+
+def test_how_it_compares_numbers_from_code_and_no_competitor_names(client, monkeypatch):
+    monkeypatch.setenv("PAID_SCAN_N", "7")
+    html = _html(client, "/how-it-compares")
+    counts = appmod._check_counts()
+    assert f"the free scan runs {counts['free']} checks" in html
+    assert "reads the page 7 times per check" in html
+    for name in ("Shopify's scanner", "Ottom", "ARC", "Paz", "Webscale", "AgentStoreScore",
+                 "AI Commerce Audit", "Findwise", "Craftshift"):
+        assert name not in html, name
+
+
+def test_blog_post_structured_data_and_links(client):
+    html = _html(client, "/blog/ask-the-store-agent")
+    data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S).group(1))
+    assert data["@type"] == "BlogPosting" and data["url"] == "http://localhost/blog/ask-the-store-agent"
+    assert 'href="/checks/rdy-049"' in html
+    # anonymized: no store names
+    for name in ("Rothy", "SKIMS", "Cozey"):
+        assert name not in html, name
+    assert 'href="/blog/ask-the-store-agent"' in _html(client, "/blog")

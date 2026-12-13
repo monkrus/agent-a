@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% set page_title = "How Agent-A compares to other AI shopping readiness checkers" %}
+  {% set page_desc = "Static markup checks, single agent runs, repeated AI extraction and store-agent answers: what each approach tells you, and which ones Agent-A runs." %}
+  <title>{{ page_title }}</title>
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <style>
+    .cmp-table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+    .cmp-table th, .cmp-table td { text-align:left; padding:0.6rem; border-bottom:1px solid var(--border); vertical-align:top; }
+    .cmp-table th { color:var(--text-muted); font-weight:600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>How Agent-A compares to other AI shopping readiness checkers</h1>
+      <p class="subtitle">There are now many tools that score how "AI-ready" a store is. They answer different questions. Here's what each approach tells you, and which ones Agent-A runs.</p>
+    </header>
+
+    <div class="card" style="overflow-x:auto;">
+      <table class="cmp-table">
+        <thead>
+          <tr><th>Approach</th><th>The question it answers</th><th>In Agent-A</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Static markup checks</strong></td>
+            <td>Is the data there? Structured data, robots.txt, llms.txt, crawler access, protocol files.</td>
+            <td>Yes: the free scan runs {{ counts.free }} checks like these.</td>
+          </tr>
+          <tr>
+            <td><strong>An agent tries a task</strong></td>
+            <td>Can an AI agent add to cart, search, or reach checkout?</td>
+            <td>Yes: {{ browser_checks }} browser-agent flows in the full scan, each attempted more than once, with step-by-step screenshots.</td>
+          </tr>
+          <tr>
+            <td><strong>Repeated AI extraction</strong></td>
+            <td>How reliably does an AI shopper read the right price, availability, product name, returns and shipping?</td>
+            <td>Yes: the AI shopper reads the page {{ shopper_runs }} times per check in the full scan, and the report shows how many runs got it right.</td>
+          </tr>
+          <tr>
+            <td><strong>The store's own AI agent</strong></td>
+            <td>When a shopper's agent asks the store's agent (over UCP), do the answers match the store's own policy pages?</td>
+            <td>Yes: <a href="{{ url_for('check_page', check_slug='rdy-049') }}" style="color:var(--accent);">RDY-049</a>, plus <a href="{{ url_for('check_page', check_slug='rdy-048') }}" style="color:var(--accent);">RDY-048</a> for product data served over UCP.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Why "is the data there?" isn't the whole answer</h2>
+      <p>A page can have valid structured data and still confuse an AI shopper: a sale price next to a different regular price, stock text that contradicts the markup, or a product name in the data that differs from the name on the page. Static checks can't see that, because they don't ask an AI to read the page. That's why Agent-A's full scan runs an AI shopper repeatedly and reports a pass rate rather than a single yes or no.</p>
+    </div>
+
+    <div class="card">
+      <h2>What no checker can promise</h2>
+      <p>No readiness score, including ours, guarantees that an AI agent will recommend your products. Agents and their models change. A good score means the agents we tested could read, understand and act on your page when we ran the test.</p>
+    </div>
+
+    <div class="card" style="text-align:center;">
+      <h2>See it on your own store</h2>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run the free scan</a>
+      <p style="font-size:0.85rem; margin-top:1rem;"><a href="{{ url_for('checks_index') }}" style="color:var(--accent);">All {{ counts.total }} checks</a> &middot; <a href="{{ url_for('sample_report') }}" style="color:var(--accent);">Sample report</a></p>
+    </div>
+
+    {% include "_footer.html" %}
+  </div>
+</body>
+</html>
