@@ -2705,6 +2705,30 @@ def share_trace(scan_id):
                            agency_name=agency_name)
 
 
+@app.route("/r/<scan_id>/shot/<check_id>/<int:idx>.jpg")
+def share_trace_shot(scan_id, check_id, idx):
+    """One browser-flow step screenshot as its own image, so the trace page
+    doesn't inline every screenshot as base64. Same link-only access as the
+    trace page itself."""
+    import base64
+    import binascii
+    data = _load_scan(scan_id)
+    if not data:
+        abort(404)
+    for r in data.get("results", []):
+        if r.get("type") == "browser" and r.get("id") == check_id:
+            steps = (r.get("browser_result") or {}).get("steps", [])
+            if 0 <= idx < len(steps) and steps[idx].get("screenshot"):
+                try:
+                    img = base64.b64decode(steps[idx]["screenshot"], validate=True)
+                except (binascii.Error, ValueError):
+                    abort(404)
+                return Response(img, mimetype="image/jpeg",
+                                headers={"Cache-Control": "public, max-age=86400"})
+            break
+    abort(404)
+
+
 @app.route("/r/<scan_id>/og.png")
 def share_og_image(scan_id):
     from flask import Response

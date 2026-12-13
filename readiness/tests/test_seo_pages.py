@@ -110,3 +110,25 @@ def test_leaderboard_rows_server_rendered(client, monkeypatch):
     body = html[html.index('<tbody id="lb-body">'):html.index("</tbody>")]
     assert '<a href="/r/abcdefabcdef">shop.example</a>' in body
     assert client.get("/leaderboard/apparel").status_code == 200
+
+
+def test_trace_screenshots_served_as_files(client, tmp_path):
+    import base64
+    jpeg = b"\xff\xd8\xff\xe0fake-jpeg-bytes"
+    scan = {"scan_id": "fedcbafedcba", "readiness_score": 50,
+            "meta": {"target": "https://shop.example/p", "n": 1, "timestamp": "2026-12-12T00:00:00Z"},
+            "results": [{"id": "RDY-017", "type": "browser", "category": "agent-cart", "verdict": "FAIL",
+                         "browser_result": {"steps": [
+                             {"step": 1, "action": "click", "reason": "open cart",
+                              "screenshot": base64.b64encode(jpeg).decode()},
+                             {"step": 2, "action": "fail"}]}}]}
+    (tmp_path / "fedcbafedcba.json").write_text(json.dumps(scan))
+    html = _html(client, "/r/fedcbafedcba/trace")
+    assert "data:image/jpeg;base64" not in html
+    assert 'src="/r/fedcbafedcba/shot/RDY-017/0.jpg"' in html
+    assert 'alt="Step 1: click, open cart"' in html
+    resp = client.get("/r/fedcbafedcba/shot/RDY-017/0.jpg")
+    assert resp.status_code == 200 and resp.mimetype == "image/jpeg" and resp.data == jpeg
+    for bad in ("/r/fedcbafedcba/shot/RDY-017/1.jpg", "/r/fedcbafedcba/shot/RDY-017/5.jpg",
+                "/r/fedcbafedcba/shot/RDY-999/0.jpg", "/r/000000000000/shot/RDY-017/0.jpg"):
+        assert client.get(bad).status_code == 404, bad

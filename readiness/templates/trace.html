@@ -210,7 +210,7 @@
           {% if s.screenshot %}
           <details class="step-screenshot">
             <summary>View screenshot</summary>
-            <img src="data:image/jpeg;base64,{{ s.screenshot }}" alt="Step {{ s.step }} screenshot" loading="lazy">
+            <img src="{{ url_for('share_trace_shot', scan_id=scan_id, check_id=flow.check_id, idx=loop.index0) }}" alt="Step {{ s.step }}: {{ s.action }}{% if s.reason %}, {{ s.reason|truncate(90) }}{% endif %}" loading="lazy">
           </details>
           {% endif %}
         </li>
