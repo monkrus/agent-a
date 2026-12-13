@@ -40,10 +40,13 @@ for d in json.load(sys.stdin):
 }
 
 verify() {  # verify <environment> <url>
-  local env=$1 url=$2 id="" status="" i
+  local env=$1 url=$2 id="" status="" out="" i
   echo "== waiting for $env deploy of ${SHA:0:7}"
   for i in $(seq 1 90); do
-    read -r id status < <(deployment_for_commit "$env" || true) || true
+    # Command substitution, not `read < <(...)`: process substitution is
+    # unreliable with native Windows executables under Git Bash.
+    out=$(deployment_for_commit "$env" < /dev/null || true)
+    id=${out%% *}; status=${out##* }
     case "${status:-}" in
       SUCCESS) break ;;
       FAILED|CRASHED|REMOVED) die "$env deployment $id is $status" ;;
@@ -57,8 +60,8 @@ verify() {  # verify <environment> <url>
   done
   [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/")" = "200" ] || die "$url/ is not returning 200"
   local runtime build
-  runtime=$(railway logs --deployment "$id" --service "$SERVICE" --environment "$env" 2>&1 || true)
-  build=$(railway logs --build "$id" --service "$SERVICE" --environment "$env" 2>&1 || true)
+  runtime=$(railway logs --deployment "$id" --service "$SERVICE" --environment "$env" < /dev/null 2>&1 || true)
+  build=$(railway logs --build "$id" --service "$SERVICE" --environment "$env" < /dev/null 2>&1 || true)
   if printf '%s\n%s' "$runtime" "$build" | grep -qE 'ghp_|github_pat_'; then
     die "a GitHub token string appears in the $env logs — rotate PRIVATE_REPO_PAT"
   fi
