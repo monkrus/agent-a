@@ -1,7 +1,8 @@
 #!/bin/sh
-# Download the private fix recipes at build time (see readiness/fixes.py).
-# Lives in a script so the token never appears in the logged build command:
-# Railway prints each RUN line with variables already expanded.
+# Download the private fix recipes (see readiness/fixes.py). Called by
+# scripts/start.sh at container start, so the token is only a runtime variable:
+# it never appears in a build log (Railway prints build commands with variables
+# expanded) or in an image layer.
 # Uses the GitHub contents API, which accepts fine-grained tokens
 # (repository access: agent-a-private, permission Contents: read-only).
 OUT=readiness/_fixes_private.py
@@ -12,15 +13,17 @@ if [ -z "${PRIVATE_REPO_PAT:-}" ]; then
   exit 0
 fi
 
-code=$(curl -s -o "$OUT" -w '%{http_code}' \
+TMP="$OUT.download"
+code=$(curl -s -o "$TMP" -w '%{http_code}' \
   -H "Authorization: Bearer ${PRIVATE_REPO_PAT}" \
   -H "Accept: application/vnd.github.raw" \
   -H "X-GitHub-Api-Version: 2022-11-28" \
   "$URL") || code="curl-error"
 
 if [ "$code" = "200" ]; then
+  mv "$TMP" "$OUT"
   echo "Private fixes installed"
 else
-  rm -f "$OUT"
+  rm -f "$TMP"   # never touch an existing $OUT on failure
   echo "WARNING: private fixes download failed (HTTP $code); using fixes stub"
 fi

@@ -4,9 +4,8 @@ nixPkgs = ["python3", "gcc"]
 [phases.install]
 cmds = [
   "python -m venv --copies /opt/venv && . /opt/venv/bin/activate && pip install -r requirements.txt",
-  ". /opt/venv/bin/activate && playwright install --with-deps chromium",
-  "sh scripts/fetch_private_fixes.sh"
+  ". /opt/venv/bin/activate && playwright install --with-deps chromium"
 ]
 
 [start]
-cmd = "gunicorn readiness.app:app --bind 0.0.0.0:$PORT --timeout 180 --workers 2 --threads 4 --worker-class gthread"
+cmd = "sh scripts/start.sh"
