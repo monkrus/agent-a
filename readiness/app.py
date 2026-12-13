@@ -2091,6 +2091,15 @@ SITEMAP_ENDPOINTS = ("index", "agency_landing", "sample_report",
                      "leaderboard_page", "agent_traffic_page")
 
 
+def _is_non_production() -> bool:
+    """Staging/preview copies must never be indexed (duplicate content).
+    Railway sets RAILWAY_ENVIRONMENT_NAME; NOINDEX_ALL=1 forces it anywhere."""
+    if os.environ.get("NOINDEX_ALL", "").strip().lower() in ("1", "true", "yes"):
+        return True
+    env_name = os.environ.get("RAILWAY_ENVIRONMENT_NAME", "").strip().lower()
+    return bool(env_name) and env_name != "production"
+
+
 def _site_url() -> str:
     """Public origin, no trailing slash. SITE_URL pins it; else the request host."""
     return (os.environ.get("SITE_URL") or request.host_url).rstrip("/")
@@ -2106,13 +2115,17 @@ def _inject_canonical_url():
 def _robots_header(response):
     """noindex everything except marketing pages and public free-scan reports.
     Paid/agency reports are reachable by link only and must never be indexed."""
-    if not (request.endpoint in INDEXABLE_ENDPOINTS or g.get("indexable_scan")):
+    if _is_non_production():
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    elif not (request.endpoint in INDEXABLE_ENDPOINTS or g.get("indexable_scan")):
         response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
     return response
 
 
 @app.route("/robots.txt")
 def robots_txt():
+    if _is_non_production():
+        return Response("User-agent: *\nDisallow: /\n", mimetype="text/plain")
     # Private pages are NOT disallowed here on purpose: a crawler must be able
     # to fetch them to see their noindex header. Only crawl-waste is blocked.
     body = "\n".join([

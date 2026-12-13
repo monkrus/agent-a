@@ -116,3 +116,18 @@ def test_google_verification_file(client, monkeypatch):
     assert resp.status_code == 200
     assert resp.get_data(as_text=True) == "google-site-verification: google0df5d3fdcd93d5c7.html"
     assert client.get("/google1234.html").status_code == 404
+
+
+@pytest.mark.parametrize("env", [{"RAILWAY_ENVIRONMENT_NAME": "staging"}, {"NOINDEX_ALL": "1"}])
+def test_non_production_blocks_everything(client, monkeypatch, env):
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert client.get("/robots.txt").get_data(as_text=True) == "User-agent: *\nDisallow: /\n"
+    for path in ("/", "/agency", f"/r/{FREE}"):
+        assert _robots(client.get(path)) == "noindex, nofollow"
+
+
+def test_production_env_name_stays_indexable(client, monkeypatch):
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+    assert "noindex" not in _robots(client.get("/"))
+    assert "Disallow: /\n" not in client.get("/robots.txt").get_data(as_text=True)
