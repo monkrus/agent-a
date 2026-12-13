@@ -208,7 +208,7 @@ runners/                   Scenario runner + adapters
 
 ## Deployment
 
-Deployed on Railway with Nixpacks. See [DEPLOY.md](DEPLOY.md) for setup instructions.
+Deployed on Railway from the repo's `Dockerfile`. See [DEPLOY.md](DEPLOY.md) for setup instructions.
 
 - Gunicorn with 2 workers x 4 threads
 - Playwright + Chromium installed at build time

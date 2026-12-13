@@ -3,7 +3,7 @@
 ## Platform recommendation: Railway
 
 Railway is the best fit for this app:
-- Nixpacks auto-detects Python + `requirements.txt` (zero Dockerfile)
+- Builds from the repo-root `Dockerfile` automatically (no railway.json needed)
 - Persistent disk available ($0.25/GB/mo) for `.scans/` JSON store
 - Env var UI for secrets (ANTHROPIC_API_KEY, STRIPE keys, etc.)
 - Free trial tier, then usage-based ($5/mo hobby plan covers this)
@@ -31,13 +31,29 @@ Alternatives considered:
 | `FLASK_SECRET_KEY` | Yes | `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `DEV_MODE` | No | Set `true` only for demo/testing |
 | `ADMIN_TOKEN` | For the stats page | `python -c "import secrets; print(secrets.token_urlsafe(24))"` — then open `/admin/stats?token=<value>` |
-| `PORT` | Auto | Railway sets this automatically |
+| `PRIVATE_REPO_PAT` | For real fix recipes | Fine-grained GitHub token: repository access `agent-a-private` only, Contents read-only. Read at container start, never at build time |
+| `SITE_URL` | No | Public origin for canonical/sitemap/robots URLs, e.g. `https://agent-a.example`. Unset = request host. Set it after a domain move |
+| `GOOGLE_SITE_VERIFICATION` | No | Search Console HTML-file name(s), comma-separated, e.g. `google0123abcd.html` |
+| `NOINDEX_ALL` | No | `1` = noindex every page and `Disallow: /` in robots.txt. Automatic on any Railway environment not named `production` |
+| `PORT` | Auto | Railway sets this automatically; gunicorn binds `0.0.0.0:$PORT` itself |
 
 ## Files already prepared
 
-- `Procfile` — gunicorn start command
-- `railway.json` — Railway-specific build + deploy config
+- `Dockerfile` — production image: Python 3.12, `pip install`, Playwright Chromium.
+  Railway detects it at the repo root. CMD is `sh scripts/start.sh`
+- `scripts/start.sh` — fetches the private fix recipes, then starts gunicorn
+  (no `--bind`: gunicorn reads `PORT`, so no shell expansion is needed)
+- `scripts/fetch_private_fixes.sh` — the fetch itself (GitHub contents API)
+- `scripts/deploy.sh` — staging-first deploy helper (see below)
+- `Procfile` — same start command, for platforms that read it
 - `requirements.txt` — all Python dependencies
+
+Railway's Config as Code (`railway.json`) and Nixpacks are deprecated and no
+longer used (removed Dec 2026). Set the healthcheck path (`/`) and restart
+policy in the dashboard: Service > Settings > Deploy.
+
+Never pass secrets as Docker build args: Railway prints build commands with
+variables expanded, so the value lands in the build log.
 
 ## Deployment steps (you run these)
 
@@ -123,27 +139,35 @@ curl https://YOUR-DOMAIN/r/SOME_SCAN_ID
 Full fix recipes (`_fixes_private.py`) live in the `agent-a-private` repo,
 not in the public scanner. To make them available at deploy time:
 
-**Option A — FIXES_MODULE env var (recommended):**
+At container start, `scripts/start.sh` runs `scripts/fetch_private_fixes.sh`,
+which downloads `readiness/_fixes_private.py` from `agent-a-private` through
+the GitHub contents API using `PRIVATE_REPO_PAT`. `fixes.py` auto-discovers
+the co-located file. If the token is unset or the download fails, the log says
+so (with the HTTP status, never the token) and the public stub is used.
 
-1. In `agent-a-private/`, create a pip-installable package containing the
-   private recipes module.
-2. Add a Railway build command that installs it:
-   ```
-   pip install -r requirements.txt && pip install git+https://<PAT>@github.com/monkrus/agent-a-private.git
-   ```
-3. Set `FIXES_MODULE=agent_a_private.fixes` (or whatever the module path is)
-   in Railway env vars.
+Check a deploy picked them up: the runtime log line `Private fixes installed`.
 
-**Option B — Copy the file at build time:**
+`FIXES_MODULE=<import path>` still works as an override if you package the
+recipes as an installable module instead.
 
-1. Add the file to a Railway volume or build step:
-   ```
-   cp /mnt/private/_fixes_private.py readiness/_fixes_private.py
-   ```
-2. `fixes.py` auto-discovers the co-located file — no env var needed.
+## Staging and the deploy routine
 
-**Option C — Git submodule (not recommended):**
-Submodules add complexity to deploys. Prefer Option A.
+A `staging` Railway environment mirrors production at
+`https://agent-a-staging.up.railway.app`. It deploys from the `staging` git
+branch, has its own (empty) volume, and has Stripe, SMTP, `ADMIN_TOKEN` and
+`GOOGLE_SITE_VERIFICATION` emptied, `UCP_COMPARE=0`, and is never indexed.
+
+Every change goes to staging first:
+
+```bash
+scripts/deploy.sh            # push main -> staging, wait, check it,
+                             # then ask before pushing main -> production
+```
+
+Production deploys cause ~1 minute of downtime: the scans volume can attach to
+only one container, so Railway stops the old one before starting the new one.
+A failed deploy therefore takes the site down until a revert is deployed —
+which is why staging comes first.
 
 ## Production notes
 
@@ -160,6 +184,6 @@ Submodules add complexity to deploys. Prefer Option A.
     concurrent browser check. With 2 workers × 4 threads, worst case is
     8 concurrent browser instances (~1.2 GB). Tune `--threads` down if
     memory-constrained.
-- Pillow works out of the box with Nixpacks (system libs included).
+- Pillow wheels need no extra system libraries in the Docker image.
 - No database migration needed — scan store is flat JSON files.
-- The app binds to `0.0.0.0:$PORT` (Railway sets PORT automatically).
+- gunicorn binds to `0.0.0.0:$PORT` on its own (Railway sets PORT automatically).

@@ -120,6 +120,10 @@ Every check maps to one category of agent readiness (44 checks total: 34 static 
 - `UCP_SIGNING_KEY` — EC P-256 private key (PKCS8 PEM, newlines may be escaped as `\n`) used to sign UCP requests (RFC 9421). Its public JWK is published in the agent profile at `/ucp/agent-profile.json`. Unset = unsigned requests. Lives in `.env` / Railway only
 - `UCP_AGENT_PROFILE_URL` — public URL of that profile (default `https://agent-a.up.railway.app/ucp/agent-profile.json`); stores fetch it before answering catalog calls
 - `UCP_COMPARE` — `1` enables RDY-048's live UCP catalog lookup and RDY-049's store-agent questions during scans (default off → both UNKNOWN). Batch scans and the app's seed worker never run them. Read Shopify's API terms (§2.3: no systematic/automated data collection) before enabling for batch scans
+- `PRIVATE_REPO_PAT` — fine-grained GitHub token (agent-a-private, Contents read-only); `scripts/start.sh` fetches the private fix recipes with it at container start. Never use it as a Docker build arg (Railway logs build commands with variables expanded)
+- `SITE_URL` — public origin for canonical/sitemap/robots URLs (default: request host); set after a domain move
+- `GOOGLE_SITE_VERIFICATION` — Search Console HTML-file name(s), comma-separated
+- `NOINDEX_ALL` — `1` noindexes everything; automatic on any Railway environment not named `production`
 
 ## Known gaps and gotchas
 
@@ -160,13 +164,21 @@ Every check maps to one category of agent readiness (44 checks total: 34 static 
    renaming or reorganising layers — the streaming UI depends on this mapping.
 
 6. **One requirements file.** `requirements.txt` at the repo root is used by
-   `render.yaml`, `railway.json`, `nixpacks.toml`, and the CI workflow.
+   the `Dockerfile`, `render.yaml`, and the CI workflow.
    There is no `readiness/requirements.txt` (it was a duplicate, now deleted).
 
 7. **Intentional pyflakes warning in fetch.py.** Line ~530:
    `import requests  # noqa: F401` is a deliberate importability probe — if
    `requests` is missing, the function returns early. The `noqa` silences it.
    Do not "fix" this import.
+
+8. **Deploys go through staging.** Railway builds the repo-root `Dockerfile`
+   (no `railway.json`/Nixpacks since Dec 2026). Use `scripts/deploy.sh`: it
+   pushes `main` to the `staging` branch (https://agent-a-staging.up.railway.app),
+   checks it, then asks before pushing production. Production deploys have
+   ~1 min downtime because the scans volume forces stop-before-start; a broken
+   deploy stays down until reverted. Never put `$PORT` in a start command
+   (gunicorn reads `PORT` itself).
 
 ## Common tasks
 
