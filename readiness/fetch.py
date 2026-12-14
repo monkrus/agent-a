@@ -477,8 +477,8 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
                     page["_platform_name"] = None
                 final_url = target
                 origin = f"{urlparse(final_url).scheme}://{urlparse(final_url).netloc}"
-                llms_txt = _get_text(urljoin(origin, "/llms.txt"), timeout)
-                page["llms_txt"] = llms_txt is not None
+                llms_txt, llms_present = _probe_text(urljoin(origin, "/llms.txt"), timeout)
+                page["llms_txt"] = llms_present
                 page["llms_txt_content"] = llms_txt
                 page["robots"] = _get_text(urljoin(origin, "/robots.txt"), timeout)
                 page["cart_api"] = _probe_ok(urljoin(origin, "/cart/add.js"), timeout)
@@ -532,8 +532,8 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
         # fetched after it, rate-limited stores answer 429 (seen on rothys.com).
         if ucp_lookup and _ucp_compare_enabled():
             page["_policy_texts"] = _policy_texts(page, final_url, timeout)
-        llms_txt = _get_text(urljoin(origin, "/llms.txt"), timeout)
-        page["llms_txt"] = llms_txt is not None
+        llms_txt, llms_present = _probe_text(urljoin(origin, "/llms.txt"), timeout)
+        page["llms_txt"] = llms_present
         page["llms_txt_content"] = llms_txt
         page["robots"] = _get_text(urljoin(origin, "/robots.txt"), timeout)
         page["cart_api"] = _probe_ok(urljoin(origin, "/cart/add.js"), timeout)
@@ -607,6 +607,7 @@ def fetch(target: str, timeout: int = 30, ucp_lookup: bool = True) -> dict:
         page = _parse_html(html, target)
         page["status"] = 200
         page["_platform_name"] = None
+        page["_local_file"] = True
         page["llms_txt"] = None   # unknowable from a single local file
         page["llms_txt_content"] = None
         page["robots"] = None
@@ -825,6 +826,21 @@ def _probe_ok(url: str, timeout: int) -> bool:
         return _safe_get(url, timeout=timeout).status_code == 200
     except Exception:
         return False
+
+
+def _probe_text(url: str, timeout: int):
+    """(text, present) for an optional root file such as /llms.txt.
+    present is True on 200, False only on a definite 404/410, and None when
+    the answer says nothing about the file (429, 5xx, timeout, network)."""
+    try:
+        r = _safe_get(url, timeout=timeout)
+    except Exception:
+        return None, None
+    if r.status_code == 200:
+        return r.text, True
+    if r.status_code in (404, 410):
+        return None, False
+    return None, None
 
 
 def _get_text(url: str, timeout: int):

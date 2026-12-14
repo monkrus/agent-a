@@ -619,8 +619,29 @@ def _check_cart_api(page) -> bool:
 
 
 def _force_clear_modals(page):
-    """Nuclear option: remove all overlays, modals, and fixed-position blockers."""
+    """Nuclear option: remove all overlays, modals, and fixed-position blockers.
+
+    Never removes the page skeleton (html/body/main or anything containing the
+    main content): class-substring selectors like [class*="overlay"] can match
+    <body> or a theme wrapper, which used to delete the page and crash the
+    flow with "Cannot read properties of null". Errors here are swallowed so
+    a failed clean-up never ends the flow."""
+    try:
+        _force_clear_modals_js(page)
+    except Exception:
+        pass
+    try:
+        page.wait_for_timeout(500)
+    except Exception:
+        pass
+
+
+def _force_clear_modals_js(page):
     page.evaluate("""() => {
+        const mainEl = document.querySelector('main, [role="main"], #MainContent, #main');
+        const isSkeleton = el => el === document.documentElement || el === document.body
+            || el === document.head || el.tagName === 'MAIN'
+            || (mainEl && el.contains(mainEl));
         // Remove all dialog/modal elements including cookie consent
         document.querySelectorAll(
             '[role="dialog"], [aria-modal="true"], .modal, .popup, '
@@ -635,7 +656,7 @@ def _force_clear_modals(page):
             + '#usercentrics-root, '
             + '[class*="gdpr"], [id*="gdpr"], '
             + '[class*="privacy-banner"], [id*="privacy-banner"]'
-        ).forEach(el => el.remove());
+        ).forEach(el => { if (!isSkeleton(el)) el.remove(); });
         // Remove fixed/absolute positioned overlays that cover the viewport
         const toRemove = [];
         for (const el of document.querySelectorAll('*')) {
@@ -651,14 +672,12 @@ def _force_clear_modals(page):
                 }
             } catch(e) {}
         }
-        toRemove.forEach(el => el.remove());
+        toRemove.forEach(el => { if (!isSkeleton(el)) el.remove(); });
         // Clear body-level pointer-event blockers (e.g., Mulberry warranty overlays)
-        document.body.style.pointerEvents = 'auto';
-        document.body.style.overflow = 'auto';
-        document.documentElement.style.pointerEvents = 'auto';
-        document.documentElement.style.overflow = 'auto';
+        for (const el of [document.body, document.documentElement]) {
+            if (el) { el.style.pointerEvents = 'auto'; el.style.overflow = 'auto'; }
+        }
     }""")
-    page.wait_for_timeout(500)
 
 
 def _verify_cart(page) -> bool:

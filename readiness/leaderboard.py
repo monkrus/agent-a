@@ -72,7 +72,7 @@ def load_all_scans(keep=None):
     scans = []
     for f in sorted(SCANS_DIR.glob("*.json")):
         try:
-            data = json.loads(f.read_text())
+            data = json.loads(f.read_text(encoding="utf-8"))
             if keep is not None and not keep(data):
                 continue
             if "readiness_score" in data and data["readiness_score"] is not None:

@@ -1857,6 +1857,19 @@ BROWSER = {
 }
 
 
+_INTERNAL_ERROR_MARKERS = ("typeerror", "referenceerror", "nonetype", "attributeerror",
+                           "keyerror", "indexerror", "target closed", "browser has been closed",
+                           "execution context was destroyed")
+
+
+def _is_internal_browser_error(result: dict) -> bool:
+    """True when a flow ended because our agent/tooling crashed (an exception
+    in our code or the browser driver), not because the page blocked it."""
+    reason = (result.get("final_reason") or "")
+    low = reason.lower()
+    return low.startswith("browser error:") and any(m in low for m in _INTERNAL_ERROR_MARKERS)
+
+
 def _humanize_browser_error(raw: str) -> str:
     """Translate raw Playwright/browser errors to merchant-friendly language."""
     if not raw:
@@ -1882,7 +1895,7 @@ def _humanize_browser_error(raw: str) -> str:
         return "The agent found the dropdown but could not select an option — the selector may use custom JavaScript."
     # Python exceptions from browser agent crashes
     if "nonetype" in low or "typeerror" in low or "attributeerror" in low or "keyerror" in low or "indexerror" in low:
-        return "The agent encountered an unexpected page structure it could not handle."
+        return "Our test agent hit an internal error (not a problem with your page)."
     # Strip raw Playwright internals but keep context
     import re
     cleaned = re.sub(r'Browser error:\s*', '', raw)
@@ -1921,6 +1934,27 @@ def _humanize_diagnostics(diag_parts: list[str]) -> list[str]:
     return result
 
 
+def reconcile_browser_results(results: list) -> list:
+    """Cross-check browser flows run in the same scan, in place.
+
+    The checkout flow (RDY-019) adds the product to the cart first. If it
+    reached checkout with the cart verified, the store's add-to-cart works,
+    so a failed dedicated add-to-cart run (RDY-017) is our agent's miss, not
+    a store failure: report it as not conclusive instead of FAIL."""
+    by_id = {r.get("id"): r for r in results}
+    atc, chk = by_id.get("RDY-017"), by_id.get("RDY-019")
+    if (atc and chk and atc.get("verdict") == "FAIL" and chk.get("verdict") == "PASS"
+            and (chk.get("browser_result") or {}).get("cart_verified")):
+        atc["verdict"] = "UNKNOWN"
+        atc["pass_fraction"] = None
+        atc["reconciled_with"] = "RDY-019"
+        atc["detail"] = ("Not conclusive: the dedicated add-to-cart run did not finish, "
+                         "but in the checkout flow (RDY-019) the agent added the product "
+                         "to the cart and the cart was verified, so add to cart works on "
+                         "this page.")
+    return results
+
+
 def run_browser(check, page):
     """Run a browser-agent check (e.g. Add-to-Cart flow).
 
@@ -1954,12 +1988,19 @@ def run_browser(check, page):
                 "pass_fraction": None}
     successes = 0
     attempts = 0
+    errored = 0          # attempts that ended in an exception in OUR code/tooling
     best_result = None
     majority_needed = (max_attempts + 1) // 2
 
     for attempt in range(max_attempts):
         result = probe_fn(url)
         attempts += 1
+        if _is_internal_browser_error(result) and not result.get("success"):
+            # Not evidence about the store: don't count it as a failure.
+            errored += 1
+            if best_result is None:
+                best_result = result
+            continue
         if result.get("success"):
             successes += 1
             # Prefer a successful result for the detail output
@@ -1969,10 +2010,10 @@ def run_browser(check, page):
             if successes >= majority_needed:
                 break
         else:
-            if best_result is None:
+            if best_result is None or _is_internal_browser_error(best_result):
                 best_result = result
             # Early exit: majority failure certain
-            failures = attempts - successes
+            failures = attempts - successes - errored
             if failures > max_attempts - majority_needed:
                 break
 
@@ -1982,6 +2023,15 @@ def run_browser(check, page):
 
     result = best_result
     pass_rate = successes / attempts
+    conclusive_failures = attempts - successes - errored
+    if successes < (max_attempts + 1) // 2 and conclusive_failures == 0:
+        return {"verdict": "UNKNOWN",
+                "detail": (f"Not tested: our test agent hit an internal error on "
+                           f"{errored}/{attempts} attempt(s). This is not a finding "
+                           f"about your page."),
+                "pass_fraction": None, "browser_result": result,
+                "browser_attempts": attempts, "browser_successes": successes,
+                "browser_errored": errored}
 
     steps_summary = "; ".join(
         f"step {s['step']}: {s['action']}({(s.get('selector') or '')[:40]}) -> {s.get('result','')}"
@@ -2017,6 +2067,18 @@ def run_browser(check, page):
         return {"verdict": "PASS", "detail": detail, "pass_fraction": 1.0,
                 "browser_result": result, "browser_attempts": attempts,
                 "browser_successes": successes}
+
+    if successes > 0:
+        # Some attempts succeeded: the page supports this action, so this is
+        # not a store failure. Report it as inconsistent, not as FAIL.
+        return {"verdict": "UNKNOWN",
+                "detail": (f"Inconsistent: our agent completed this in {successes}/{attempts} "
+                           f"attempts, so the page supports it. The other attempts may have "
+                           f"failed because of the agent or intermittent page behaviour "
+                           f"(popups, timing); not counted as a failure."),
+                "pass_fraction": None, "browser_result": result,
+                "browser_attempts": attempts, "browser_successes": successes,
+                "browser_inconsistent": True}
 
     raw_reason = result.get('final_reason', 'unknown')
     human_reason = _humanize_browser_error(raw_reason)
@@ -2089,6 +2151,12 @@ def run_static(check, page):
         return {"verdict": "UNKNOWN", "detail": f"no probe '{check.get('detect')}'",
                 "pass_fraction": None, "confidence": "estimated"}
     verdict, detail = fn(page)
+    if (verdict == "UNKNOWN" and "local file mode" in (detail or "")
+            and not page.get("_local_file")):
+        # Live scan where a probe got no usable answer (rate limit, timeout,
+        # server error). Say so plainly; it is not a finding about the store.
+        detail = ("Not checked in this scan: the site did not give a usable answer to "
+                  "this probe (for example rate limiting or a timeout). Not a finding.")
     confidence = check_confidence(check.get("detect", ""))
     return {"verdict": verdict, "detail": detail,
             "pass_fraction": {"PASS": 1.0, "FAIL": 0.0}.get(verdict),

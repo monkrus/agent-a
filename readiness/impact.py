@@ -37,6 +37,7 @@ def estimate(results: list[dict], product_price: float | None = None,
     # -- Estimate monthly visits if not provided --
     # Smooth linear estimate: higher AOV correlates with fewer but higher-value visits.
     # Range: 300k visits at $10 AOV down to 80k at $300+, clamped.
+    visits_provided = monthly_visits is not None
     if monthly_visits is None:
         monthly_visits = max(80_000, min(300_000, 320_000 - int(product_price * 800)))
 
@@ -88,7 +89,7 @@ def estimate(results: list[dict], product_price: float | None = None,
         "derivation": {
             "price_source": ("provided" if product_price != 50.0
                              else "fallback ($50 default — plug in real AOV for accuracy)"),
-            "visits_source": ("provided" if monthly_visits is not None
+            "visits_source": ("provided" if visits_provided
                               else "estimated from AOV (formula: 320k - AOV×800, clamped 80k–300k)"),
             "ai_share_source": "assumed planning range (5–15%); replace with the store's analytics",
             "conv_rate_source": "assumed, by analogy with organic search (2–4%)",

@@ -216,17 +216,25 @@ def _analyze_structured_data(page: dict) -> dict:
         return {"present": False, "types": []}
 
     types = []
-    for obj in jsonld:
-        if isinstance(obj, dict):
-            t = obj.get("@type")
-            if not t:
-                continue
-            if isinstance(t, list):
-                types.extend(t)
-            else:
-                types.append(t)
+    stack = list(jsonld)
+    while stack:  # blocks may be arrays or wrap nodes in "@graph"
+        obj = stack.pop()
+        if isinstance(obj, list):
+            stack.extend(obj)
+            continue
+        if not isinstance(obj, dict):
+            continue
+        if isinstance(obj.get("@graph"), list):
+            stack.extend(obj["@graph"])
+        t = obj.get("@type")
+        if not t:
+            continue
+        if isinstance(t, list):
+            types.extend(t)
+        else:
+            types.append(t)
 
-    return {"present": True, "types": list(set(types)) or ["Untyped"], "count": len(jsonld)}
+    return {"present": True, "types": sorted(set(map(str, types))) or ["Untyped"], "count": len(jsonld)}
 
 
 def _detect_agent_commerce(page: dict, llms_txt_content: str | None) -> list[dict]:

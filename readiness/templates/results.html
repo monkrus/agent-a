@@ -148,7 +148,7 @@
         <p class="intel-detail"><strong>What agents can do:</strong> {{ data.intel.llms_txt.features | join(' · ') }}</p>
         {% endif %}
       </div>
-      {% elif not data.intel.llms_txt or not data.intel.llms_txt.present %}
+      {% elif data.intel.llms_txt and data.intel.llms_txt.present == false %}
       <div class="intel-section">
         <h3>Agent instructions file (llms.txt)</h3>
         <p class="intel-explain">Your site does not have an llms.txt file. This means AI agents have no guidance on how to interact with your store &mdash; they're guessing.</p>
@@ -317,7 +317,7 @@
     <div class="card">
       {% if paid %}
       <h2>Full AI Shopping Audit</h2>
-      <p class="intel-subtitle">{{ data.results|length }} checks run{% if data.meta.shopper == 'anthropic' %}, including {{ data.meta.n }} real AI shopping visits{% endif %}. Failing checks show what you're losing and how to fix it.</p>
+      <p class="intel-subtitle">{{ data.results|length }} checks run{% if data.meta.shopper == 'anthropic' %}, including {{ data.meta.n }} AI shopper runs per extraction check{% endif %}. Failing checks show what you're losing and how to fix it.</p>
       {% if data.meta.get('browser_unavailable') %}
       <div style="background:#1e1b4b; border:1px solid #6366f1; border-radius:8px; padding:0.75rem 1rem; margin:0.75rem 0; font-size:0.9rem; color:#c7d2fe;">
         <strong style="color:#a5b4fc;">Note:</strong> 5 browser interaction checks (add-to-cart, search, checkout, navigation, related products) were unavailable during this scan. Your score is based on {{ data.results|length }} static + AI extraction checks. To request a complimentary re-scan with browser checks, contact <a href="mailto:sergeigodev@gmail.com" style="color:#818cf8;">sergeigodev@gmail.com</a>.
@@ -451,12 +451,12 @@
             <span>
               {% if inconclusive_texts is defined and inconclusive_texts.get(r.id) %}
                 {{ inconclusive_texts.get(r.id) }}
-              {% elif 'not probed' in r.detail|lower or 'local file mode' in r.detail|lower %}
-                Our scanner doesn't test this endpoint yet &mdash; this is a limitation of the current scan, not a problem with your site.
+              {% elif 'not checked in this scan' in r.detail|lower or 'not tested:' in r.detail|lower or 'not probed' in r.detail|lower or 'local file mode' in r.detail|lower %}
+                Not tested in this scan. This is a limitation of the scan, not a finding about your site.
               {% elif 'not a meaningful' in r.detail|lower %}
                 We couldn't run enough test requests to draw a reliable conclusion. This check needs a longer test window.
               {% else %}
-                We couldn't determine this from the available page data. If our scanner can't find it, an AI shopping agent may not be able to either.
+                We couldn't determine this from the data available in this scan. Treat it as not tested, not as a failure.
               {% endif %}
             </span>
           </div>
@@ -510,7 +510,7 @@
     <!-- REVENUE IMPACT (paid only) -->
     <div class="card">
       <h2>Estimated Revenue Impact</h2>
-      <p class="intel-subtitle">Estimate — based on industry benchmarks and your scan results, not measured from your actual traffic.</p>
+      <p class="intel-subtitle">Estimate — based on assumed traffic and conversion figures plus your scan results, not measured from your actual traffic.</p>
       <div style="display:flex; gap:2rem; margin:1rem 0; flex-wrap:wrap; justify-content:center;">
         <div style="text-align:center;">
           <div style="font-size:0.9rem; color:var(--text-muted); margin-bottom:0.25rem;">Monthly</div>
@@ -525,7 +525,7 @@
         <p style="font-weight:600; margin-bottom:0.25rem;">Assumptions</p>
         <ul style="padding-left:1.25rem; margin:0;">
           {% for a in data.impact.assumptions %}<li>{{ a }}</li>{% endfor %}
-          <li>Agent failure rate: {{ (data.impact.agent_failure_rate * 100)|round(0)|int }}% of checks failing</li>
+          <li>Modelled chance an agent session fails: {{ (data.impact.agent_failure_rate * 100)|round(0)|int }}% (assumed weights per failing check category)</li>
         </ul>
         {% if 'fallback' in (data.impact.derivation.price_source|default('')) %}
         <p style="margin-top:0.5rem; color:#facc15;">We used a $50 default AOV. For a more accurate estimate, email your actual AOV to <a href="mailto:sergeigodev@gmail.com" style="color:var(--accent);">sergeigodev@gmail.com</a> and we'll recalculate.</p>
@@ -696,7 +696,7 @@
       <h2>What to do next</h2>
       <ol style="line-height:2;">
         <li class="no-print"><strong>Save this report</strong> &mdash; download a PDF to share with your dev team.</li>
-        <li><strong>Fix the critical issues first</strong> &mdash; start with the red items above. Each one has copy-paste code you can apply today.</li>
+        <li><strong>Start with "Fix these first"</strong> &mdash; the highest-priority failing checks. Each one has a fix recipe you can apply.</li>
         <li><strong>Re-scan after fixing</strong> &mdash; come back to this page and re-scan to verify the fixes worked.</li>
       </ol>
       <div class="no-print" style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:0.5rem;">
@@ -771,7 +771,7 @@
     lines.push('--- Revenue Impact ---');
     lines.push('Monthly: ${{ "{:,}".format(data.impact.estimated_monthly_loss.low) }} – ${{ "{:,}".format(data.impact.estimated_monthly_loss.high) }}');
     lines.push('Annual:  ${{ "{:,}".format(data.impact.estimated_annual_loss.low) }} – ${{ "{:,}".format(data.impact.estimated_annual_loss.high) }}');
-    lines.push('Agent failure rate: {{ (data.impact.agent_failure_rate * 100)|round(0)|int }}%');
+    lines.push('Modelled chance an agent session fails: {{ (data.impact.agent_failure_rate * 100)|round(0)|int }}% (assumed weights)');
     {% endif %}
     {% else %}
     {% set failing_free = data.results|selectattr('verdict', 'equalto', 'FAIL')|list %}

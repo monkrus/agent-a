@@ -39,7 +39,7 @@ SEV_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, None: 4}
 
 
 def load_checks(path):
-    data = yaml.safe_load(pathlib.Path(path).read_text())
+    data = yaml.safe_load(pathlib.Path(path).read_text(encoding="utf-8"))
     return data.get("pack", "pack"), data.get("version", "unversioned"), data.get("checks", [])
 
 
@@ -86,6 +86,7 @@ def scan(checks, page, n):
         for c in browser_checks:
             r = scorers.run_browser(c, page)
             results.append({**_base(c), **r})
+        scorers.reconcile_browser_results(results)
 
         # Shopper checks: batched — all tasks in one API call per run
         if shopper_checks:
@@ -266,7 +267,7 @@ def headline(results):
                "; ".join(r["title"] for r in crits[:2])
     fails = [r for r in results if r.get("verdict") == "FAIL"]
     if fails:
-        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top: {fails[0]['title']}."
+        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top failing check: {fails[0]['title']}."
     unknown = [r for r in results if r.get("verdict") == "UNKNOWN"]
     if unknown:
         return "No failures found, but some checks were inconclusive — see full report."

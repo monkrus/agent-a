@@ -53,7 +53,7 @@ BASE_URL = os.environ.get("BASE_URL", "http://localhost:5000")
 
 def _load_checks():
     import yaml
-    data = yaml.safe_load(CHECKS_PATH.read_text())
+    data = yaml.safe_load(CHECKS_PATH.read_text(encoding="utf-8"))
     return data.get("pack", "pack"), data.get("version", ""), data.get("checks", [])
 
 
@@ -69,7 +69,7 @@ def _find_existing_scan(domain):
         return None
     for f in SCANS_DIR.glob("*.json"):
         try:
-            data = json.loads(f.read_text())
+            data = json.loads(f.read_text(encoding="utf-8"))
             target = data.get("meta", {}).get("target", "")
             if _domain_from_url(target) == domain:
                 return data
@@ -105,6 +105,7 @@ def _run_scan(target_url, n):
     for c in browser_checks:
         r = scorers.run_browser(c, page)
         results.append({**_base(c), **r})
+    scorers.reconcile_browser_results(results)
 
     if shopper_checks:
         tasks = {c["id"]: c["task"] for c in shopper_checks}
@@ -213,7 +214,7 @@ def main():
         print(f"Error: {targets_path} not found")
         sys.exit(1)
 
-    lines = [l.strip() for l in targets_path.read_text().splitlines()
+    lines = [l.strip() for l in targets_path.read_text(encoding="utf-8").splitlines()
              if l.strip() and not l.strip().startswith("#")]
 
     if len(lines) > 25:

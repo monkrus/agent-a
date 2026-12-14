@@ -328,23 +328,23 @@ IMPACT_TEXTS = {
     "RDY-008": "AI agents can't identify your product correctly. They may recommend the wrong item or fail to mention yours at all.",
     "RDY-009": "AI agents can't find your return policy. When a customer asks \"what's the return policy?\", the agent says \"unknown\" — that kills purchase confidence.",
     "RDY-010": "AI agents give inconsistent shipping answers. A customer asking \"how much is shipping?\" gets a different answer each time — that's a lost sale.",
-    "RDY-011": "Your llms.txt is incomplete. AI agents get partial guidance on your store, reducing their ability to help customers buy.",
+    "RDY-011": "Your llms.txt is missing or incomplete. AI agents get little or no guidance on your store, reducing their ability to help customers buy.",
     "RDY-012": "Your structured data is missing key fields. AI agents can't fully compare your product with competitors — you lose in side-by-side evaluations.",
     "RDY-013": "Most of your page content only loads after JavaScript runs. AI agents don't execute JavaScript — they see a nearly blank page and move on to a competitor.",
     "RDY-014": "AI agents cannot find the \"Add to Cart\" button. If an agent tries to buy for a customer, it fails at the first step.",
     "RDY-015": "AI agents cannot select a size or color. The purchase attempt fails because no variant is chosen.",
     "RDY-016": "Hidden text on your page could hijack AI agent behavior — making it recommend a competitor, quote wrong prices, or refuse to purchase.",
-    "RDY-017": "An AI agent tried to add your product to cart and failed. Customers using AI shopping assistants cannot purchase from you.",
-    "RDY-018": "An AI agent could not find your product using your site's search. Customers asking \"find me a [product]\" get no results.",
-    "RDY-019": "An AI agent added your product to cart but could not reach checkout. The sale is abandoned before payment.",
-    "RDY-020": "An AI agent starting from your homepage could not find this product. Agents discovering your store can't navigate to what they want to buy.",
-    "RDY-021": "AI agents cannot find related products on your page. Customers asking \"show me alternatives\" get nothing — agents can't cross-sell for you.",
+    "RDY-017": "Our AI agent tried to add your product to cart and did not succeed. If shopping agents hit the same problem, they can't buy from this page. See the step trace for what happened.",
+    "RDY-018": "Our AI agent could not find your product using your site's search. Shopping agents that search your store may miss it too. See the step trace.",
+    "RDY-019": "Our AI agent did not reach the checkout page. If shopping agents get stuck at the same point, the sale stops before payment. See the step trace.",
+    "RDY-020": "Our AI agent, starting from your homepage, did not reach this product. Agents browsing your store may have the same trouble. See the step trace.",
+    "RDY-021": "Our AI agent did not reach a related product from this page. Agents asked for alternatives may not find them here. See the step trace.",
     "RDY-022": "Your checkout requires an account. AI agents don't have login credentials — they abandon the purchase.",
     "RDY-023": "No programmatic cart endpoint. Headless AI agents that skip the browser cannot add items to cart.",
     "RDY-029": "No sitemap.xml found. AI agents cannot discover your full product catalog — they only find pages they stumble upon.",
     "RDY-030": "Your page takes too long to load. AI agents with short timeouts abandon the request and move on to a faster competitor.",
     "RDY-031": "Your site actively blocks AI agent requests. Every AI shopping assistant that tries to read your page gets turned away.",
-    "RDY-032": "AI agents that can pay autonomously (the next wave of e-commerce) have no way to complete a purchase on your site. You're invisible to agent-driven purchases.",
+    "RDY-032": "No x402 payment signal was found, so agents that pay on their own with the x402 protocol can't pay this way. Other agent checkout paths (for example UCP or Shop Pay) are covered by separate checks.",
     "RDY-033": "Your page says the product is in stock in one place and out of stock in another. An AI agent seeing this conflict will either skip the product or tell the customer wrong information — both cost you the sale.",
     "RDY-034": "No MCP server card. As AI agents adopt tool-use protocols, they won't know what your store can do for them.",
     "RDY-035": "No OAuth discovery. AI agents that need authenticated access to your store cannot connect.",
@@ -361,14 +361,14 @@ IMPACT_TEXTS = {
     "RDY-044": "Your checkout has no bot protection. Automated agents could complete fraudulent purchases without any challenge.",
     "RDY-045": "Admin or API paths are publicly accessible. AI agents or attackers could discover sensitive store management endpoints.",
     "RDY-046": "Your product description is too thin for AI agents. They can't recommend your product because they don't know enough about it.",
-    "RDY-047": "Your product images have no descriptive alt text. AI agents can't see images — they rely on alt text to understand what your product looks like.",
+    "RDY-047": "Some product images lack descriptive alt text. AI agents can't see images — they rely on alt text to understand what your product looks like.",
 }
 
 # ---- Per-check inconclusive explanations ------------------------------------
 INCONCLUSIVE_TEXTS = {
     "RDY-007": "Your page doesn't expose stock availability in a machine-readable way. AI agents can't tell customers if it's in stock.",
-    "RDY-017": "The agent interacted with the page but couldn't confirm the product was added to cart. The cart may use non-standard JavaScript.",
-    "RDY-022": "The checkout page didn't load for our scanner. This often means bot protection is blocking access — which also blocks AI agents.",
+    "RDY-017": "The agent interacted with the page but couldn't confirm the product was added to cart. Cause not determined; see the step trace.",
+    "RDY-022": "The checkout page didn't load for our scanner's direct request. Cause not determined (bot protection, a redirect or a rate limit are candidates); the browser checkout flow (RDY-019) is the stronger signal.",
     "RDY-033": "No machine-readable availability found to check for contradictions. AI agents have no reliable stock signal on this page.",
     "RDY-035": "Our scanner couldn't reach the OAuth endpoint. This doesn't necessarily mean it's missing — it may require specific conditions.",
     "RDY-043": "We couldn't test rate limiting because the cart API wasn't accessible or rejected test requests.",
@@ -385,7 +385,7 @@ def _payment_completed(scan_id: str) -> bool:
     scan_path = SCANS_DIR / f"{scan_id}.json"
     if scan_path.exists():
         try:
-            data = json.loads(scan_path.read_text())
+            data = json.loads(scan_path.read_text(encoding="utf-8"))
             return data.get("meta", {}).get("paid", False)
         except Exception:
             pass
@@ -421,7 +421,7 @@ def checks_for_tier(tier: str, checks: list[dict]) -> list[dict]:
 
 
 def _load_checks():
-    data = yaml.safe_load(CHECKS_PATH.read_text())
+    data = yaml.safe_load(CHECKS_PATH.read_text(encoding="utf-8"))
     return data.get("pack", "pack"), data.get("version", ""), data.get("checks", [])
 
 
@@ -526,6 +526,7 @@ def _run_scan(target_url, n=None, pre_fetched_page=None, tier="free"):
         for c in browser_checks:
             r = scorers.run_browser(c, page)
             results.append({**_base(c), **r})
+        scorers.reconcile_browser_results(results)
 
         if shopper_checks:
             shopper_mode = "anthropic" if tier == "paid" else "mock"
@@ -623,7 +624,7 @@ def _headline(results):
                "; ".join(r["title"] for r in crits[:2])
     fails = [r for r in results if r.get("verdict") == "FAIL"]
     if fails:
-        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top: {fails[0]['title']}."
+        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top failing check: {fails[0]['title']}."
     unknown = [r for r in results if r.get("verdict") == "UNKNOWN"]
     if unknown:
         return "No failures found, but some checks were inconclusive."
@@ -655,7 +656,7 @@ def _find_previous_scan(target_url, current_scan_id):
             if not f.suffix == ".json" or f.stem == current_scan_id:
                 continue
             try:
-                data = json.loads(f.read_text())
+                data = json.loads(f.read_text(encoding="utf-8"))
                 meta = data.get("meta", {})
                 if meta.get("target") == target_url:
                     ts = meta.get("timestamp", "")
@@ -1792,6 +1793,7 @@ def paid_scan_stream(scan_id):
             # Layer 5: Protocol Discovery
             yield from _run_static_batch("protocols", protocol_static)
 
+        scorers.reconcile_browser_results(results)
         # --- Detect browser geo-block ---
         browser_results = [r for r in results if r.get("type") == "browser"]
         if browser_results:
@@ -2532,7 +2534,9 @@ def _plain_finding(r):
         return f"{title}: not tested in this scan."
     if detail and len(detail) < 120:
         return detail
-    return title
+    # Titles are phrased as the passing state ("AI shopper can add ...");
+    # say explicitly that it failed so the line can't read as a success.
+    return f"Failed: {title}." if v == "FAIL" else title
 
 
 def _domain_from_url(url):
@@ -2859,7 +2863,7 @@ def _domain_index() -> dict:
             if f.suffix != ".json":
                 continue
             try:
-                data = json.loads(f.read_text())
+                data = json.loads(f.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, PermissionError, OSError, UnicodeDecodeError):
                 continue
             if not isinstance(data, dict) or not _is_public_scan(data):
@@ -3263,7 +3267,7 @@ def _seed_worker():
     """Background worker that scans seed targets and saves results."""
     import time
     checks_path = pathlib.Path(__file__).resolve().parent / "checks" / "shopify-v1.yaml"
-    with open(checks_path) as f:
+    with open(checks_path, encoding="utf-8") as f:
         pack = yaml.safe_load(f)
     checks = pack.get("checks", [])
 
@@ -3301,7 +3305,7 @@ def _seed_worker():
             if critical:
                 headline = f"{len(critical)} critical issue(s): {critical[0]['title']}"
             elif fails:
-                headline = f"{len(fails)} issue(s). Top: {fails[0]['title']}"
+                headline = f"{len(fails)} issue(s). Top failing check: {fails[0]['title']}"
             else:
                 headline = "All checks passed."
 

@@ -262,3 +262,16 @@ def test_public_pages_share_one_nav(client):
         html = _html(client, path)
         assert html.count('class="top-nav"') == 1, path
         assert 'href="/checks"' in html and 'href="/blog"' in html, path
+
+
+def test_white_label_share_has_no_agent_a_tools(client, tmp_path):
+    scan = {"scan_id": "abababababab", "readiness_score": 70,
+            "meta": {"target": "https://shop.example/products/x", "n": 10, "tier": "paid",
+                     "paid": True, "agency_id": 7, "agency_name": "Acme Digital",
+                     "shopper": "anthropic", "timestamp": "2026-12-13T00:00:00"},
+            "results": []}
+    (tmp_path / "abababababab.json").write_text(json.dumps(scan))
+    html = _html(client, "/r/abababababab")
+    assert "Report by Acme Digital" in html
+    for leak in ("Compare Against a Competitor", "Embed Badge", "built by", "Run the free preview"):
+        assert leak not in html, leak

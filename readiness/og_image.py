@@ -276,7 +276,7 @@ def generate_for_scan(scan_id: str) -> bytes:
     scan_path = SCANS_DIR / f"{scan_id}.json"
     if not scan_path.exists():
         raise FileNotFoundError(f"Scan {scan_id} not found")
-    scan_data = json.loads(scan_path.read_text())
+    scan_data = json.loads(scan_path.read_text(encoding="utf-8"))
     og_path = SCANS_DIR / f"{scan_id}_og.png"
     return generate(scan_data, str(og_path))
 
@@ -289,7 +289,7 @@ if __name__ == "__main__":
         sys.exit(1)
     arg = sys.argv[1]
     if arg.endswith(".json"):
-        data = json.loads(pathlib.Path(arg).read_text())
+        data = json.loads(pathlib.Path(arg).read_text(encoding="utf-8"))
         generate(data, "og_preview.png")
         print("Wrote og_preview.png")
     else:

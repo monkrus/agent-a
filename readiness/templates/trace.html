@@ -222,7 +222,8 @@
 
       {% if flow.diagnostics %}
       <div class="diagnostics-card">
-        <h4>Why it failed</h4>
+        <h4>What the agent observed on the page</h4>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin:0 0 0.5rem;">Observations, not a confirmed cause. See the steps above for what happened.</p>
         {% if flow.diagnostics.blocker %}
         <div class="diag-row">
           <span class="diag-label">Blocker</span>
@@ -250,12 +251,15 @@
         </div>
         {% endif %}
         {% if flow.diagnostics.variant_selectors %}
-        {% for vs in flow.diagnostics.variant_selectors %}
+        {% for vs in flow.diagnostics.variant_selectors[:6] %}
         <div class="diag-row">
           <span class="diag-label">Variant</span>
           <span class="diag-value">{{ vs.type }}: "{{ vs.label or vs.text }}" {% if vs.needs_selection %}(needs selection){% endif %}</span>
         </div>
         {% endfor %}
+        {% if flow.diagnostics.variant_selectors|length > 6 %}
+        <div class="diag-row"><span class="diag-label"></span><span class="diag-value" style="color:var(--text-muted);">+{{ flow.diagnostics.variant_selectors|length - 6 }} more option controls (may include swatches from other products on the page)</span></div>
+        {% endif %}
         {% endif %}
       </div>
       {% endif %}
