@@ -2764,11 +2764,26 @@ def share_og_image(scan_id):
         abort(404, description="Pillow not installed for OG image generation.")
 
 
+# Exact metadata keys of scans written by the leaderboard seed worker before
+# it tagged them with source="seed". No customer scan path produces this set.
+_LEGACY_SEED_KEYS = frozenset({"target", "pack", "n", "shopper", "tier", "timestamp", "vertical"})
+
+
+def _is_seed_scan(meta: dict) -> bool:
+    """Scans we ran ourselves to populate the leaderboard (not customer reports)."""
+    if meta.get("source") == "seed":
+        return True
+    return set(meta) == _LEGACY_SEED_KEYS and meta.get("shopper") == "mock" and meta.get("n") == 1
+
+
 def _is_public_scan(data: dict) -> bool:
-    """Only free scans may be discovered by domain or listed publicly. Paid
-    and agency reports stay reachable solely via the link their owner shares."""
+    """Free scans and our own seed scans may be discovered by domain or listed
+    publicly. Paid and agency reports stay reachable solely via the link their
+    owner shares."""
     meta = data.get("meta", {})
-    return not (meta.get("paid") or meta.get("agency_id") or meta.get("tier") == "paid")
+    if meta.get("paid") or meta.get("agency_id"):
+        return False
+    return meta.get("tier") != "paid" or _is_seed_scan(meta)
 
 
 _domain_index_cache = {"ts": 0.0, "index": {}}
@@ -2860,8 +2875,7 @@ def leaderboard_page(vertical=None):
 
     now = _time.time()
     if now - _leaderboard_cache["ts"] > 120:
-        _leaderboard_cache.update(ts=now, scans=[s for s in lb.load_all_scans()
-                                                 if _is_public_scan(s)])
+        _leaderboard_cache.update(ts=now, scans=lb.load_all_scans(keep=_is_public_scan))
     scans = _leaderboard_cache["scans"]
     if not scans:
         if vertical:
@@ -3230,7 +3244,7 @@ def _seed_worker():
                     "target": url, "pack": "shopify-v1", "n": 1,
                     "shopper": "mock", "tier": "paid",
                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                    "vertical": vertical,
+                    "vertical": vertical, "source": "seed",
                 },
                 "readiness_score": score, "confidence_margin": 0,
                 "headline": headline, "results": results,

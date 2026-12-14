@@ -62,14 +62,19 @@ def _top_weakness_category(results):
     return worst
 
 
-def load_all_scans():
-    """Load all scans, deduplicate by domain (keep latest)."""
+def load_all_scans(keep=None):
+    """Load all scans, deduplicate by domain (keep latest).
+
+    keep: optional predicate applied BEFORE deduplication, so a newer scan
+    that keep() rejects never hides an older one it accepts."""
     if not SCANS_DIR.exists():
         return []
     scans = []
     for f in sorted(SCANS_DIR.glob("*.json")):
         try:
             data = json.loads(f.read_text())
+            if keep is not None and not keep(data):
+                continue
             if "readiness_score" in data and data["readiness_score"] is not None:
                 scans.append(data)
         except (json.JSONDecodeError, KeyError, PermissionError, OSError):

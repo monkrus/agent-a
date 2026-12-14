@@ -104,7 +104,7 @@ def test_leaderboard_rows_server_rendered(client, monkeypatch):
     scan = {"scan_id": "abcdefabcdef", "readiness_score": 72, "results": [],
             "meta": {"target": "https://shop.example/products/x", "vertical": "apparel"}}
     import leaderboard as lb
-    monkeypatch.setattr(lb, "load_all_scans", lambda: [scan])
+    monkeypatch.setattr(lb, "load_all_scans", lambda keep=None: [scan])
     monkeypatch.setitem(appmod._leaderboard_cache, "ts", 0)
     html = _html(client, "/leaderboard")
     body = html[html.index('<tbody id="lb-body">'):html.index("</tbody>")]
