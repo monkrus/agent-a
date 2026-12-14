@@ -56,3 +56,68 @@ def test_newer_private_scan_does_not_hide_public_scan(tmp_path, monkeypatch):
     assert shown == {"free1", "free3"}
     # Without a filter: newest per domain, as before.
     assert {s["scan_id"] for s in lb.load_all_scans()} == {"paid1", "free3"}
+
+
+def _scan(target, passes=(), **meta):
+    return {"readiness_score": 60, "meta": {"target": target, **meta},
+            "results": [{"id": i, "verdict": "PASS" if i in passes else "FAIL"}
+                        for i in ("RDY-001", "RDY-002", "RDY-012", "RDY-014")]}
+
+
+@pytest.mark.parametrize("target,passes,listed", [
+    ("https://s.example/products/tee", ("RDY-001",), True),
+    ("https://s.example/products/tee", ("RDY-014",), True),
+    ("https://s.example/p/tee-123.html", ("RDY-012",), True),
+    # A price string alone is not evidence of a product page (blogs have prices)
+    ("https://blog.example/posts/best-tees", ("RDY-002",), False),
+    # Store blocked us: nothing about the product was read
+    ("https://s.example/products/tee", (), False),
+    # Collection pages are not comparable with product pages
+    ("https://s.example/collections/all", ("RDY-001", "RDY-014"), False),
+    ("https://s.example/collections/tees", ("RDY-014",), False),
+    ("https://s.example/collections/tees/products/tee", ("RDY-001",), True),
+])
+def test_listable_requires_product_page(target, passes, listed):
+    assert appmod._is_listable_scan(_scan(target, passes)) is listed
+
+
+def test_listable_never_lists_private_reports():
+    assert not appmod._is_listable_scan(_scan("https://s.example/products/t", ("RDY-001",), paid=True))
+
+
+def test_first_product_url_from_collection_html():
+    html = ('<a href="/collections/all?page=2">next</a>'
+            '<a href="/collections/all/products/silk-robe?variant=1">Robe</a>'
+            '<a href="https://other.example/products/x">x</a>')
+    page = {"url": "https://www.s.example/collections/all", "html": html}
+    assert appmod._first_product_url(page) == "https://www.s.example/products/silk-robe"
+    assert appmod._first_product_url({"url": "https://s.example/collections/all", "html": "<p>none</p>"}) is None
+
+
+def test_seed_worker_scans_a_product_page_not_the_collection(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+    monkeypatch.setattr(appmod, "SCANS_DIR", tmp_path)
+    monkeypatch.setattr(appmod, "_SEED_TARGETS", [
+        ("https://www.s.example/collections/all", "lingerie"),
+        ("https://empty.example/collections/all", "lingerie")])
+    fetched = []
+
+    def fake_fetch(url, **kw):
+        fetched.append((url, kw.get("ucp_lookup")))
+        if "collections" in url:
+            html = '<a href="/products/silk-robe">Robe</a>' if "s.example" in url else ""
+            return {"url": url, "html": html, "text": "x" * 100, "status": 200, "title": "All"}
+        return {"url": url, "html": "<p>$10</p>", "text": "Silk robe $10 " * 10,
+                "status": 200, "title": "Silk robe"}
+
+    monkeypatch.setattr(appmod.fetchmod, "fetch", fake_fetch)
+    monkeypatch.setattr(appmod.scorers, "run_static",
+                        lambda c, page: {"verdict": "PASS", "pass_fraction": 1.0, "detail": ""})
+    appmod._seed_worker()
+
+    assert all(u is False for _, u in fetched)  # never calls stores' UCP catalogs
+    saved = [json.loads(f.read_text()) for f in tmp_path.glob("*.json")]
+    assert [s["meta"]["target"] for s in saved] == ["https://www.s.example/products/silk-robe"]
+    assert saved[0]["meta"]["source"] == "seed"
+    assert appmod._is_listable_scan(saved[0])

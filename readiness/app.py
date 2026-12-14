@@ -2786,6 +2786,39 @@ def _is_public_scan(data: dict) -> bool:
     return meta.get("tier") != "paid" or _is_seed_scan(meta)
 
 
+# Checks whose PASS shows the scan actually read a product: Product JSON-LD
+# (RDY-001, RDY-012) or an Add to Cart action (RDY-014). A price string alone
+# (RDY-002) is not enough: blogs and collection pages have prices too.
+_PRODUCT_SIGNAL_IDS = ("RDY-001", "RDY-012", "RDY-014")
+
+
+def _is_listable_scan(data: dict) -> bool:
+    """Public AND a scan of a product page we could read. Collection pages,
+    non-store pages and scans where the store blocked us stay off the
+    leaderboard (they remain viewable by link)."""
+    if not _is_public_scan(data):
+        return False
+    from urllib.parse import urlparse
+    path = urlparse(data.get("meta", {}).get("target", "")).path
+    if "/collections/" in path and "/products/" not in path:
+        return False
+    return any(r.get("id") in _PRODUCT_SIGNAL_IDS and r.get("verdict") == "PASS"
+               for r in data.get("results", []))
+
+
+def _first_product_url(page: dict) -> str | None:
+    """First same-site /products/<handle> link on a fetched (collection) page."""
+    from urllib.parse import urljoin, urlparse
+    base = page.get("final_url") or page.get("url") or ""
+    host = urlparse(base).hostname
+    for href in _re.findall(r'href=["\']([^"\'#]+)["\']', page.get("html") or ""):
+        u = urlparse(urljoin(base, href))
+        m = _re.search(r"/products/([A-Za-z0-9][\w.-]*)", u.path)
+        if m and u.hostname == host:
+            return f"{u.scheme}://{u.hostname}/products/{m.group(1)}"
+    return None
+
+
 _domain_index_cache = {"ts": 0.0, "index": {}}
 _DOMAIN_INDEX_TTL = 60
 
@@ -2875,7 +2908,7 @@ def leaderboard_page(vertical=None):
 
     now = _time.time()
     if now - _leaderboard_cache["ts"] > 120:
-        _leaderboard_cache.update(ts=now, scans=lb.load_all_scans(keep=_is_public_scan))
+        _leaderboard_cache.update(ts=now, scans=lb.load_all_scans(keep=_is_listable_scan))
     scans = _leaderboard_cache["scans"]
     if not scans:
         if vertical:
@@ -3211,13 +3244,23 @@ def _seed_worker():
     checks = pack.get("checks", [])
 
     for url, vertical in _SEED_TARGETS:
+        time.sleep(1)  # be gentle with stores; also applies when a target is skipped
         scan_id = hashlib.md5(f"{url}:{time.time()}".encode()).hexdigest()[:12]
         try:
             # bulk seed scans never call stores' UCP catalogs (Shopify API terms)
+            listing = fetchmod.fetch(url, timeout=20, ucp_lookup=False)
+            # Seed targets are collection pages; score one product page from
+            # each so seed scores are comparable with users' product scans.
+            product_url = _first_product_url(listing)
+            if not product_url:
+                continue
+            url = product_url
             page = fetchmod.fetch(url, timeout=20, ucp_lookup=False)
+            if fetchmod.is_dead_page(page):
+                continue
             page["_tier"] = "free"
             results = []
-            for c in checks:
+            for c in checks_for_tier("free", checks):
                 base = {k: c.get(k) for k in ("id", "type", "category", "title", "weight", "severity_if_fail", "fix")}
                 if c.get("type") == "static":
                     r = scorers.run_static(c, page)
@@ -3253,7 +3296,6 @@ def _seed_worker():
             out_path.write_text(json.dumps(payload, indent=2))
         except Exception:
             pass
-        time.sleep(1)
 
 
 @app.route("/api/seed-leaderboard", methods=["POST"])
