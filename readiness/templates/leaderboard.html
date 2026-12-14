@@ -77,9 +77,9 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
+  {% include "_nav.html" %}
   <div class="container">
     <header>
-      <a href="{{ url_for('index') }}" class="back-link">&larr; Back to scanner</a>
       <h1>AI Shopping Leaderboard</h1>
       <p class="subtitle">{{ entries|length }} DTC brands ranked by how well AI agents can read their product pages (free structural checks).</p>
     </header>
@@ -96,11 +96,11 @@
           <div class="lb-stat-label">Average Score</div>
         </div>
         <div class="lb-stat">
-          <div class="lb-stat-num" style="color:var(--green);">{{ avg_readable }}</div>
+          <div class="lb-stat-num {% if avg_readable >= 80 %}score-good{% elif avg_readable >= 50 %}score-ok{% else %}score-bad{% endif %}">{{ avg_readable }}</div>
           <div class="lb-stat-label">Avg Readable</div>
         </div>
         <div class="lb-stat">
-          <div class="lb-stat-num" style="color:var(--red);">{{ avg_shoppable }}</div>
+          <div class="lb-stat-num {% if avg_shoppable >= 80 %}score-good{% elif avg_shoppable >= 50 %}score-ok{% else %}score-bad{% endif %}">{{ avg_shoppable }}</div>
           <div class="lb-stat-label">Avg Shoppable</div>
         </div>
       </div>
@@ -159,7 +159,7 @@
     <div class="card" style="text-align:center;">
       <h2>Not on the list?</h2>
       <p class="intel-subtitle">Run a free AI shopping test on your store and see where you rank.</p>
-      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run a Shopping Test</a>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run the free preview</a>
     </div>
 
     {% include "_footer.html" %}

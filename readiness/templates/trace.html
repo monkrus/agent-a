@@ -149,7 +149,7 @@
     <header>
       <a href="{{ url_for('results', scan_id=scan_id) }}" class="back-link">&larr; Back to full report</a>
       <div class="trace-hero">
-        <h1>AI Agent Shopping Test: {{ domain }}</h1>
+        <h1>Agent trace: {{ domain }}</h1>
         <p>Watch what happened when an AI agent tried to buy from <strong>{{ domain }}</strong></p>
       </div>
     </header>
@@ -281,7 +281,7 @@
     <div class="card paywall-card">
       <h2>Test Your Own Store</h2>
       <p>See if AI shopping agents can read your product pages, add to cart and reach checkout.</p>
-      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run a Shopping Test</a>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run the free preview</a>
     </div>
     {% endif %}
 

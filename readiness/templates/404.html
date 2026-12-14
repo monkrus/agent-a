@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found — Agent-A</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+</head>
+<body>
+  {% include "_nav.html" %}
+  <div class="container">
+    <div class="card" style="text-align:center; margin-top:2rem;">
+      <h1>Page not found</h1>
+      <p style="color:var(--text-muted);">{{ message or "This page doesn't exist or has moved." }}</p>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none; margin-top:1rem;">Run the free preview</a>
+    </div>
+    {% include "_footer.html" %}
+  </div>
+</body>
+</html>

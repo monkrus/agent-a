@@ -82,6 +82,7 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
+  {% include "_nav.html" %}
   <div class="sample-banner">
     This is a sample report showing what a Full AI Shopping Audit includes, with illustrative data, not a real scan.
     <a href="/#scan-top">Run your free preview</a> or
@@ -90,7 +91,6 @@
 
   <div class="container" style="padding-top:1rem;">
     <header>
-      <a href="{{ url_for('index') }}" class="back-link">&larr; Back to scanner</a>
       <h1>AI Shopping Audit</h1>
     </header>
 
@@ -100,7 +100,7 @@
         <span class="score-number score-ok">54</span>
         <span class="score-label">/ 100</span>
       </div>
-      <p class="headline">3 critical issues preventing AI shoppers from buying: No structured product data; Price only visible after JavaScript</p>
+      <p class="headline">2 critical issues: No structured product data; Price only visible after JavaScript</p>
       <div class="meta-row">
         <span>example-store.com/products/silk-pillowcase</span>
         <span>{{ check_counts.total }} checks &middot; 10 AI shopper runs per extraction check &middot; 187s</span>
@@ -150,7 +150,7 @@
             <span style="color:#a0a0b0;">RDY-010</span>
             <strong>Shipping extraction</strong>
             <span class="sev sev-medium">medium</span>
-            <span style="color:#facc15; font-weight:600;">6/10 consistent</span>
+            <span style="color:#facc15; font-weight:600;">4/10 consistent</span>
           </div>
           <div class="sample-check-detail">
             <p>No shipping ground truth available on the page. The agent's answers were inconsistent: 4 runs returned "Free shipping over $75", 3 returned "Standard shipping $5.95", and 3 returned "Shipping calculated at checkout". The page has conflicting shipping messages in the footer vs. product section.</p>
@@ -291,8 +291,8 @@
         <div class="sample-check">
           <div class="sample-check-header">
             <span style="color:#f87171; font-size:1.1rem;">&#10007;</span>
-            <span style="color:#a0a0b0;">RDY-016</span>
-            <strong>No hidden prompt injection detected</strong>
+            <span style="color:#a0a0b0;">RDY-042</span>
+            <strong>Customer reviews aren't hijacking AI agents</strong>
             <span class="sev sev-high">high</span>
           </div>
           <div class="sample-check-detail">

@@ -62,7 +62,7 @@
 <body>
   <div class="container">
     <header>
-      <h1>AI Shopping Test: {{ domain }}</h1>
+      <h1>{% if is_full %}Full audit{% else %}Free preview{% endif %}: {{ domain }}</h1>
       {% if has_traces %}<p class="subtitle">We sent an AI agent to shop on <strong>{{ domain }}</strong>. Here's what happened.</p>{% else %}<p class="subtitle">We checked <strong>{{ domain }}</strong> the way AI agents read it. Here's what we found.</p>{% endif %}
     </header>
 
@@ -81,16 +81,17 @@
             {{ shoppable_score }}
           </div>
           <div class="sub-score-label">Shoppable</div>
-          <div class="sub-score-desc">Can agents actually buy?</div>
+          <div class="sub-score-desc">{% if is_full %}Can agents add to cart and check out?{% else %}Is the page set up for agents to buy?{% endif %}</div>
         </div>
       </div>
       <div class="overall-score">
         <span class="overall-score-num {% if score and score >= 80 %}score-good{% elif score and score >= 50 %}score-ok{% else %}score-bad{% endif %}">{{ score if score is not none else 'N/A' }}</span>
         <span class="overall-score-label"> / 100 overall</span>
       </div>
+      {% if not is_full %}<p style="font-size:0.85rem; color:var(--text-muted); text-align:center; margin:0.5rem 0 0;">Free preview: page structure only. No AI shopper or browser agent ran, so "Shoppable" reflects how the page is built, not a purchase attempt.</p>{% endif %}
       <div class="meta-row">
         <span>{{ domain }}</span>
-        <span>{{ data.meta.n }} AI shopper visits per extraction check</span>
+        {% if is_full %}<span>{{ data.meta.n }} AI shopper runs per extraction check</span>{% else %}<span>Structural checks only (no AI shopper)</span>{% endif %}
         <span>{{ data.meta.timestamp[:10] }}</span>
       </div>
     </div>
@@ -223,7 +224,7 @@
     <!-- Category bars -->
     <div class="card">
       <h2>Score Breakdown</h2>
-      <p class="intel-subtitle">Performance across four dimensions of AI shopping.</p>
+      <p class="intel-subtitle">Performance across {{ layers|length }} areas of AI shopping.</p>
       {% for layer in layers %}
       <div class="layer-bar">
         <div class="layer-bar-header">
@@ -262,7 +263,7 @@
     <div class="card paywall-card">
       <h2>Test Your Own Store</h2>
       <p>See if AI shopping agents can read your product pages, add to cart and reach checkout.</p>
-      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run a Shopping Test</a>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run the free preview</a>
     </div>
     {% endif %}
 

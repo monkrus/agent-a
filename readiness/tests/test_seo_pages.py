@@ -221,3 +221,44 @@ def test_homepage_stats_match_leaderboard_population(client, tmp_path, monkeypat
     w("e", "https://e.example/products/x", True, paid=True)           # private: not counted
     stats = appmod._scan_stats()
     assert stats["total_brands"] == 2 and stats["failing_pct"] == 50
+
+
+def _free_scan(tmp_path, scan_id="aaaabbbbcccc"):
+    scan = {"scan_id": scan_id, "readiness_score": 70,
+            "meta": {"target": "https://shop.example/products/x", "n": 5, "tier": "free",
+                     "shopper": "mock", "timestamp": "2026-12-13T00:00:00"},
+            "results": [
+                {"id": "RDY-005", "type": "static", "title": "Your store has instructions for AI agents",
+                 "verdict": "UNKNOWN", "severity_if_fail": "critical", "weight": 5, "category": "agent-access"},
+                {"id": "RDY-047", "type": "static", "title": "Product images have text descriptions AI can read",
+                 "verdict": "FAIL", "severity_if_fail": "medium", "weight": 1, "category": "structured-data"}]}
+    (tmp_path / f"{scan_id}.json").write_text(json.dumps(scan))
+    return scan_id
+
+
+def test_free_share_page_does_not_claim_ai_ran(client, tmp_path):
+    html = _html(client, f"/r/{_free_scan(tmp_path)}")
+    assert "AI shopper runs" not in html and "AI shopper visits" not in html
+    assert "No AI shopper or browser agent ran" in html
+    assert "Free preview: shop.example" in html
+    # UNKNOWN is "not tested", never presented as a failure
+    body = html[html.index("What Went Wrong"):]
+    assert "Your store has instructions for AI agents" not in body
+    assert "Product images have text descriptions" in body
+    assert "agents can't find this data either" not in html
+
+
+def test_branded_404_with_nav(client):
+    resp = client.get("/no-such-page")
+    assert resp.status_code == 404
+    html = resp.get_data(as_text=True)
+    assert "Page not found" in html and 'class="top-nav"' in html
+    assert client.get("/api/no-such").get_json() == {"error": "not found"}
+
+
+def test_public_pages_share_one_nav(client):
+    for path in ("/", "/agency", "/leaderboard", "/agent-traffic", "/sample-report",
+                 "/checks", "/how-it-compares", "/blog"):
+        html = _html(client, path)
+        assert html.count('class="top-nav"') == 1, path
+        assert 'href="/checks"' in html and 'href="/blog"' in html, path

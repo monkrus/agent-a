@@ -88,9 +88,9 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
+  {% include "_nav.html" %}
   <div class="container">
     <header>
-      <a href="{{ url_for('index') }}" class="back-link">&larr; Back to scanner</a>
       <h1>AI Agents Are Already Visiting Your Store</h1>
       <p class="subtitle">They browse products, compare prices, and try to buy &mdash; whether your site is ready or not.</p>
     </header>
@@ -106,7 +106,7 @@
         <div>
           <h3>ChatGPT Shopping <span class="source-tag source-shopping">shopping</span></h3>
           <p>OpenAI's shopping agent browses product pages, compares options, and can complete purchases on behalf of users. Reads pages through OpenAI's OAI-SearchBot and ChatGPT-User agents (GPTBot is OpenAI's training crawler).</p>
-          <div class="agent-meta"><span>Operator: OpenAI</span> <span>Crawler: GPTBot</span></div>
+          <div class="agent-meta"><span>Operator: OpenAI</span> <span>Crawlers: OAI-SearchBot, ChatGPT-User</span></div>
         </div>
       </div>
 
@@ -199,7 +199,7 @@
       <p class="intel-subtitle">Agents fail silently. There's no abandoned cart, no bounce in analytics &mdash; the sale just never happens.</p>
 
       <div class="blocked-example">
-        <div class="blocked-label">Common failures we find in scans</div>
+        <div class="blocked-label">Failures our checks look for</div>
         <code>
 Agent reads price as $0.00 &mdash; JSON-LD has stale data<br>
 Agent sees "Out of Stock" &mdash; theme badge contradicts actual availability<br>
@@ -210,7 +210,7 @@ Agent finds no return policy &mdash; so it tells the shopper "unclear returns"
       </div>
 
       <p style="font-size:0.9rem; color:var(--text-muted); margin-top:0.75rem;">
-        These aren't edge cases. See how real stores score on the <a href="/leaderboard">leaderboard</a>.
+        See how real stores score on the <a href="/leaderboard" style="color:#a78bfa;">leaderboard</a>.
       </p>
     </div>
 
@@ -230,7 +230,7 @@ Agent finds no return policy &mdash; so it tells the shopper "unclear returns"
         </div>
         <div class="timeline-item active">
           <div class="timeline-date">2026</div>
-          <div class="timeline-text">AI agents handle browse &rarr; compare &rarr; buy end-to-end. Agents that can't read your store send shoppers elsewhere.</div>
+          <div class="timeline-text">AI assistants start completing purchases inside the chat (for example, checkout in ChatGPT). Agents that can't read your store may send shoppers elsewhere.</div>
         </div>
         <div class="timeline-item future">
           <div class="timeline-date">2027 (expected)</div>

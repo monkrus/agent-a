@@ -2119,6 +2119,16 @@ def favicon_ico():
     return redirect(url_for("static", filename="favicon.svg"), code=301)
 
 
+@app.errorhandler(404)
+def page_not_found(e):
+    """Branded 404 with navigation; API paths keep a JSON body."""
+    from werkzeug.exceptions import NotFound
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "not found"}), 404
+    custom = e.description if e.description != NotFound.description else None
+    return render_template("404.html", message=custom), 404
+
+
 @app.route("/robots.txt")
 def robots_txt():
     if _is_non_production():
@@ -2465,6 +2475,7 @@ def rescan(scan_id):
 # ---- Shareable public results (/r/<scan_id>) --------------------------------
 
 SEV_RANK_SHARE = {"critical": 0, "high": 1, "medium": 2, "low": 3, None: 4}
+_SEV_IMPACT = {"critical": 100, "high": 10, "medium": 5, "low": 1}
 LAYER_ORDER = ["data", "extraction", "interaction", "security"]
 LAYER_LABELS = {"data": "Product Data", "extraction": "AI Understanding",
                 "interaction": "Purchase Flow", "security": "Security"}
@@ -2502,6 +2513,13 @@ def _layer_scores(results):
             for lay, v in layers.items()}
 
 
+def _is_full_audit(data: dict) -> bool:
+    """True when the AI shopper actually ran (paid/agency audit), so pages
+    may talk about shopper runs and purchase attempts."""
+    meta = data.get("meta", {})
+    return bool(meta.get("paid") or meta.get("agency_id")) and meta.get("shopper") == "anthropic"
+
+
 def _plain_finding(r):
     """Convert a check result into a plain-English one-liner for merchants."""
     v = r.get("verdict", "")
@@ -2511,7 +2529,7 @@ def _plain_finding(r):
     if v == "FAIL" and pr:
         return f"{title} — agents got this right only {pr} times."
     if v == "UNKNOWN":
-        return f"{title} — could not be verified (agents can't find this data either)."
+        return f"{title}: not tested in this scan."
     if detail and len(detail) < 120:
         return detail
     return title
@@ -2543,9 +2561,11 @@ def share(scan_id):
             grade = "good" if pct >= 80 else "ok" if pct >= 50 else "bad"
             layers.append({"label": LAYER_LABELS[lay], "pct": int(pct), "grade": grade})
 
-    # Top 3 findings (FAIL/UNKNOWN, sorted by severity)
-    findings_raw = [r for r in results if r.get("verdict") in ("FAIL", "UNKNOWN")]
-    findings_raw.sort(key=lambda r: SEV_RANK_SHARE.get(r.get("severity_if_fail"), 4))
+    # Top 3 findings: failing checks only (UNKNOWN = not tested, not a failure),
+    # ranked like "Fix these first" on the results page so both pages agree.
+    findings_raw = [r for r in results if r.get("verdict") == "FAIL"]
+    findings_raw.sort(key=lambda r: -(r.get("weight", 0) or 0)
+                      * _SEV_IMPACT.get(r.get("severity_if_fail"), 1))
     findings = []
     for f in findings_raw[:3]:
         findings.append({**f, "plain_finding": _plain_finding(f)})
@@ -2576,6 +2596,7 @@ def share(scan_id):
                            readable_score=rs_scores["readable"],
                            shoppable_score=rs_scores["shoppable"],
                            has_traces=has_traces, scan_id=scan_id,
+                           is_full=_is_full_audit(data),
                            og_description=og_desc, og_image_url=og_image_url,
                            canonical_url=canonical_url,
                            agency_name=agency_name,

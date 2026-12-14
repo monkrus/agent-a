@@ -70,25 +70,13 @@
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
 <body>
-  <nav class="top-nav">
-    <div class="nav-inner">
-      <div class="nav-links">
-        <a href="/" class="nav-brand">Agent&#8209;A</a>
-        <a href="/">Free scanner</a>
-        <a href="{{ url_for('leaderboard_page') }}">Leaderboard</a>
-      </div>
-      <div>
-        <a href="{{ url_for('agency_login') }}" style="font-size:0.85rem; color:var(--text-muted); text-decoration:none; margin-right:1rem;">Sign in</a>
-        <a href="{{ url_for('agency_register') }}" class="nav-cta">Create account</a>
-      </div>
-    </div>
-  </nav>
+  {% include "_nav.html" %}
 
   <div class="container">
     <div class="agency-hero">
-      <h1>Turn every client store into<br>an AI readiness project</h1>
+      <h1>Show clients what AI gets wrong<br>about their store, then fix it</h1>
       <p class="subtitle" style="font-size:1.15rem; max-width:600px; margin:1rem auto; color:var(--text-muted);">
-        Scan any store for AI shopping agent readiness. Get a white-label report with fix recipes.
+        See what AI shoppers get right and wrong on any client's product page. Get a white-label report with fix recipes.
         You set the price for the fixes. Your cost: $10&ndash;20 per scan.
       </p>
     </div>
@@ -105,7 +93,7 @@
           <div class="roi-label">AI shopper runs per extraction check</div>
         </div>
         <div class="roi-item">
-          <div class="roi-num" style="color:var(--yellow);">Your brand</div>
+          <div class="roi-num" style="color:var(--yellow); font-size:2rem; white-space:nowrap;">Your brand</div>
           <div class="roi-label">White-label report and PDF</div>
         </div>
       </div>
@@ -160,7 +148,7 @@
         </div>
         <div>
           <strong style="color:var(--text);">5 browser purchase flows</strong>
-          <p style="font-size:0.85rem; color:var(--text-muted);">Add to cart, search, checkout, homepage navigation, product comparison. Every step captured with screenshots.</p>
+          <p style="font-size:0.85rem; color:var(--text-muted);">Add to cart, search, checkout, homepage navigation, related products. Every step captured with screenshots.</p>
         </div>
         <div>
           <strong style="color:var(--text);">Fix recipes</strong>

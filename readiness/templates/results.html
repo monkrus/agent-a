@@ -36,7 +36,7 @@
   <div class="container">
     <header>
       <a href="{{ url_for('index') }}" class="back-link">&larr; New scan</a>
-      <h1>AI Shopping Report</h1>
+      <h1>{% if data.meta.tier == 'paid' and data.meta.paid %}Full audit{% else %}Free preview{% endif %}</h1>
     </header>
 
     <!-- FREE TIER: always visible -->
@@ -57,7 +57,7 @@
       {% endif %}
       <div class="meta-row">
         <span>{{ data.meta.target }}</span>
-        <span>{% if data.meta.tier == 'paid' %}{{ data.results|length }} checks &middot; {{ data.meta.n }} AI shopper visits per extraction check{% else %}{{ data.results|length }} structural checks completed{% endif %}{% if data.meta.duration_seconds %} &middot; {{ data.meta.duration_seconds }}s{% endif %}</span>
+        <span>{% if data.meta.tier == 'paid' %}{{ data.results|length }} checks &middot; {{ data.meta.n }} AI shopper runs per extraction check{% else %}{{ data.results|length }} structural checks completed{% endif %}{% if data.meta.duration_seconds %} &middot; {{ data.meta.duration_seconds }}s{% endif %}</span>
       </div>
     </div>
 
@@ -292,7 +292,7 @@
     {% if fix_first and not access_blocked %}
     <div class="card" style="border:1px solid rgba(248,113,113,0.3); background:rgba(248,113,113,0.03);">
       <h2 style="color:#f87171; margin-bottom:0.25rem;">Fix these first</h2>
-      <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:1rem;">These {{ fix_first|length }} issues have the biggest impact on whether AI shoppers can buy from you.</p>
+      <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:1rem;">The {{ fix_first|length }} highest-priority failing checks, ranked by severity and weight.</p>
       {% for r in fix_first %}
       <div style="padding:0.75rem 0; {% if not loop.last %}border-bottom:1px solid var(--border);{% endif %}">
         <div style="display:flex; align-items:center; gap:0.5rem;">
@@ -320,7 +320,7 @@
       <p class="intel-subtitle">{{ data.results|length }} checks run{% if data.meta.shopper == 'anthropic' %}, including {{ data.meta.n }} real AI shopping visits{% endif %}. Failing checks show what you're losing and how to fix it.</p>
       {% if data.meta.get('browser_unavailable') %}
       <div style="background:#1e1b4b; border:1px solid #6366f1; border-radius:8px; padding:0.75rem 1rem; margin:0.75rem 0; font-size:0.9rem; color:#c7d2fe;">
-        <strong style="color:#a5b4fc;">Note:</strong> 5 browser interaction checks (add-to-cart, search, checkout, navigation, product comparison) were unavailable during this scan. Your score is based on {{ data.results|length }} static + AI extraction checks. To request a complimentary re-scan with browser checks, reply to your receipt email or contact <a href="mailto:sergeigodev@gmail.com" style="color:#818cf8;">sergeigodev@gmail.com</a>.
+        <strong style="color:#a5b4fc;">Note:</strong> 5 browser interaction checks (add-to-cart, search, checkout, navigation, related products) were unavailable during this scan. Your score is based on {{ data.results|length }} static + AI extraction checks. To request a complimentary re-scan with browser checks, contact <a href="mailto:sergeigodev@gmail.com" style="color:#818cf8;">sergeigodev@gmail.com</a>.
       </div>
       {% elif data.meta.get('browser_geo_blocked') %}
       <div style="background:#1a1a0a; border:1px solid #ca8a04; border-radius:8px; padding:0.75rem 1rem; margin:0.75rem 0; font-size:0.9rem; color:#fef08a;">
@@ -379,7 +379,7 @@
       </div>
       {% endfor %}
       <div style="text-align:center; margin-top:1.25rem; padding:1.25rem; background:rgba(99,102,241,0.06); border:1px solid rgba(99,102,241,0.2); border-radius:8px;">
-        <p style="font-size:1.05rem; font-weight:600; color:var(--text); margin:0 0 0.25rem;">Your store has {{ failing|length }} issue{{ 's' if failing|length != 1 }} blocking AI sales</p>
+        <p style="font-size:1.05rem; font-weight:600; color:var(--text); margin:0 0 0.25rem;">{{ failing|length }} check{{ 's' if failing|length != 1 }} need{{ 's' if failing|length == 1 }} attention</p>
         <p style="font-size:0.9rem; color:var(--text-muted); margin:0 0 1rem;">The Full Audit shows exactly what's wrong, why it matters, and how to fix each one — with copy-paste code.</p>
         {% if browser_available %}
         <a href="#paywall" class="btn-pay" style="display:inline-block; text-decoration:none;">Get fixes for all {{ failing|length }} issues — Full Audit &#8595;</a>
@@ -667,7 +667,7 @@
       <ul style="list-style:none; padding:0; margin:0.5rem 0;">
         <li style="padding:0.4rem 0;"><strong style="color:#60a5fa;">{{ stats.check_counts.paid }} checks</strong> <span style="color:var(--text-muted);">(vs {{ stats.check_counts.free }} structural)</span> — adds AI extraction tests + browser purchase flows</li>
         <li style="padding:0.4rem 0;"><strong style="color:#a78bfa;">Real AI extraction test</strong> — an AI shopper visits your page 10 times, extracts price, availability, product name, return policy, and shipping. Graded on accuracy and consistency</li>
-        <li style="padding:0.4rem 0;"><strong style="color:#f472b6;">5 browser purchase flows</strong> — an AI agent opens a real browser and tries: add to cart, search, checkout, homepage navigation, and product comparison</li>
+        <li style="padding:0.4rem 0;"><strong style="color:#f472b6;">5 browser purchase flows</strong> — an AI agent opens a real browser and tries: add to cart, search, checkout, homepage navigation, and related products</li>
         <li style="padding:0.4rem 0;"><strong style="color:#facc15;">Revenue impact estimate</strong> — monthly/annual loss range based on your failure pattern, with transparent math</li>
         <li style="padding:0.4rem 0;"><strong style="color:#4ade80;">Copy-paste fix recipes</strong> — Code and instructions for failing checks, cross-referenced by root cause</li>
         <li style="padding:0.4rem 0;"><strong style="color:#818cf8;">White-label reports</strong> — branded PDF-ready reports you can share with clients or your dev team</li>
