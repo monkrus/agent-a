@@ -3281,10 +3281,13 @@ def _seed_worker():
             # each so seed scores are comparable with users' product scans.
             product_url = _first_product_url(listing) or _product_url_from_sitemap(url)
             if not product_url:
+                _logger.warning("seed: no product URL for %s (listing status %s)", url, listing.get("status"))
                 continue
             url = product_url
             page = fetchmod.fetch(url, timeout=20, ucp_lookup=False)
-            if fetchmod.is_dead_page(page):
+            dead = fetchmod.is_dead_page(page)
+            if dead:
+                _logger.warning("seed: skipped %s: %s", url, dead[:80])
                 continue
             page["_tier"] = "free"
             results = []
@@ -3322,8 +3325,8 @@ def _seed_worker():
             }
             out_path = SCANS_DIR / f"{scan_id}.json"
             out_path.write_text(json.dumps(payload, indent=2))
-        except Exception:
-            pass
+        except Exception as exc:
+            _logger.warning("seed: %s failed: %s: %s", url, type(exc).__name__, str(exc)[:120])
 
 
 @app.route("/api/seed-leaderboard", methods=["POST"])
