@@ -2794,6 +2794,42 @@ def _is_listable_scan(data: dict) -> bool:
                for r in data.get("results", []))
 
 
+def _sitemap_get(url: str):
+    import requests
+    return requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; Agent-A leaderboard)"})
+
+
+def _is_product_path(path: str) -> bool:
+    return (("/products/" in path or "/product/" in path) and not path.endswith(".xml")
+            and "gift-card" not in path and "giftcard" not in path)
+
+
+def _product_url_from_sitemap(url: str) -> str | None:
+    """First product URL from the site's sitemap (index -> product sitemaps).
+    Fallback for stores whose collection page builds product links with JS.
+    Only used for our fixed seed list, never for user-supplied URLs."""
+    from urllib.parse import urlparse
+    o = urlparse(url)
+    try:
+        r = _sitemap_get(f"{o.scheme}://{o.hostname}/sitemap.xml")
+        if r.status_code != 200:
+            return None
+        locs = _re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r.text)
+        for u in locs:
+            if _is_product_path(urlparse(u).path):
+                return u.replace("&amp;", "&")
+        for sub in [u for u in locs if "product" in u.lower() and u.lower().split("?")[0].endswith(".xml")][:2]:
+            r2 = _sitemap_get(sub.replace("&amp;", "&"))
+            if r2.status_code != 200:
+                continue
+            for u in _re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r2.text):
+                if _is_product_path(urlparse(u).path):
+                    return u.replace("&amp;", "&")
+    except Exception:
+        return None
+    return None
+
+
 def _first_product_url(page: dict) -> str | None:
     """First same-site /products/<handle> link on a fetched (collection) page."""
     from urllib.parse import urljoin, urlparse
@@ -3239,7 +3275,7 @@ def _seed_worker():
             listing = fetchmod.fetch(url, timeout=20, ucp_lookup=False)
             # Seed targets are collection pages; score one product page from
             # each so seed scores are comparable with users' product scans.
-            product_url = _first_product_url(listing)
+            product_url = _first_product_url(listing) or _product_url_from_sitemap(url)
             if not product_url:
                 continue
             url = product_url

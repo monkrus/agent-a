@@ -121,3 +121,26 @@ def test_seed_worker_scans_a_product_page_not_the_collection(tmp_path, monkeypat
     assert [s["meta"]["target"] for s in saved] == ["https://www.s.example/products/silk-robe"]
     assert saved[0]["meta"]["source"] == "seed"
     assert appmod._is_listable_scan(saved[0])
+
+
+def test_product_url_from_sitemap(monkeypatch):
+    pages = {
+        "https://www.s.example/sitemap.xml":
+            "<sitemapindex><sitemap><loc>https://www.s.example/sitemap_pages_1.xml</loc></sitemap>"
+            "<sitemap><loc>https://www.s.example/sitemap_products_1.xml?from=1</loc></sitemap></sitemapindex>",
+        "https://www.s.example/sitemap_products_1.xml?from=1":
+            "<urlset><url><loc>https://www.s.example/</loc></url>"
+            "<url><loc>https://www.s.example/sitemap/products/2.xml</loc></url>"
+            "<url><loc>https://www.s.example/products/gift-card</loc></url>"
+            "<url><loc>https://www.s.example/products/silk-robe</loc></url></urlset>",
+    }
+
+    class R:
+        def __init__(self, url):
+            self.status_code = 200 if url in pages else 404
+            self.text = pages.get(url, "")
+
+    monkeypatch.setattr(appmod, "_sitemap_get", lambda url: R(url))
+    assert appmod._product_url_from_sitemap("https://www.s.example/collections/all") == \
+        "https://www.s.example/products/silk-robe"
+    assert appmod._product_url_from_sitemap("https://none.example/collections/all") is None
