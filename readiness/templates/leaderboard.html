@@ -70,7 +70,7 @@
     .lb-page-info { font-size: 0.8rem; color: var(--text-muted); }
 
     @media (max-width: 700px) {
-      .lb-sub, .lb-bar-cell { display: none; }
+      .lb-bar-cell, .lb-weakness { display: none; }
       .lb-table { font-size: 0.8rem; }
     }
   </style>
@@ -82,6 +82,7 @@
     <header>
       <h1>AI Shopping Leaderboard</h1>
       <p class="subtitle">{{ entries|length }} DTC brands ranked by how well AI agents can read their product pages (free structural checks).</p>
+      <p style="font-size:0.85rem; color:var(--text-muted); max-width:640px; margin:0.5rem auto 0;"><strong>Readable</strong>: can agents read the product data? <strong>Shoppable</strong>: does the page have what an agent needs to buy (cart button, variant selectors, checkout signals)? Both come from structural checks of one product page; no purchase was attempted.</p>
     </header>
 
     <!-- Summary -->
@@ -135,7 +136,7 @@
             <th class="lb-bar-cell"></th>
             <th class="sortable lb-sub" data-col="readable" data-type="num" onclick="sortTable('readable')">Readable <span class="sort-arrow">&#9650;</span></th>
             <th class="sortable lb-sub" data-col="shoppable" data-type="num" onclick="sortTable('shoppable')">Shoppable <span class="sort-arrow">&#9650;</span></th>
-            <th class="sortable" data-col="weakness" data-type="string" onclick="sortTable('weakness')">Top Weakness <span class="sort-arrow">&#9650;</span></th>
+            <th class="sortable lb-weakness" data-col="weakness" data-type="string" onclick="sortTable('weakness')">Top Weakness <span class="sort-arrow">&#9650;</span></th>
           </tr>
         </thead>
         <tbody id="lb-body">

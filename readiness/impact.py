@@ -9,8 +9,8 @@ The model uses conservative, citeable assumptions. We output a range (low–high
 and show our math so the merchant can plug in their own traffic numbers.
 
 Key assumptions (2026):
-  - AI-referred product page visits: 5–15% of total traffic (Gartner, Forrester)
-  - Agent-assisted conversion rate: 2–4% (similar to organic search)
+  - AI-referred product page visits: 5–15% of total traffic (assumed planning range, no cited source)
+  - Agent-assisted conversion rate: 2–4% (assumed, by analogy with organic search)
   - Each failing check category reduces agent effectiveness differently
 """
 from __future__ import annotations
@@ -81,17 +81,17 @@ def estimate(results: list[dict], product_price: float | None = None,
         "assumptions": [
             f"Product price: ${product_price:.2f}",
             f"Monthly product page visits: {monthly_visits:,} (assumed)",
-            f"AI-referred traffic: {ai_share_low:.0%}–{ai_share_high:.0%} of visits",
-            f"Agent conversion rate: {conv_rate_low:.0%}–{conv_rate_high:.0%} (when working)",
-            "Sources: Gartner AI in Commerce 2026, Forrester Channel Mix",
+            f"AI-referred traffic: {ai_share_low:.0%}–{ai_share_high:.0%} of visits (assumed)",
+            f"Agent conversion rate: {conv_rate_low:.0%}–{conv_rate_high:.0%} when working (assumed)",
+            "AI-traffic share and conversion rate are planning assumptions, not measured or sourced figures",
         ],
         "derivation": {
             "price_source": ("provided" if product_price != 50.0
                              else "fallback ($50 default — plug in real AOV for accuracy)"),
             "visits_source": ("provided" if monthly_visits is not None
                               else "estimated from AOV (formula: 320k - AOV×800, clamped 80k–300k)"),
-            "ai_share_source": "Gartner AI in Commerce 2026 (5–15% range)",
-            "conv_rate_source": "Forrester Channel Mix — organic search analog (2–4%)",
+            "ai_share_source": "assumed planning range (5–15%); replace with the store's analytics",
+            "conv_rate_source": "assumed, by analogy with organic search (2–4%)",
             "formula": ("monthly_loss = monthly_visits × ai_share × agent_fail_rate "
                         "× conv_rate × product_price"),
         },

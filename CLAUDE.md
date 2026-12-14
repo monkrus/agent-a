@@ -141,12 +141,15 @@ Every check maps to one category of agent readiness (44 checks total: 34 static 
    ```
    Stripe and email require `.env` secrets and a running web app.
 
-3. **Paid unlock is session-cookie-only.** `session[f"paid_{scan_id}"]` is set
-   by `/payment-success` and lives in Flask's signed client-side cookie. If the
-   cookie is lost (browser cleared, instance restart with different
-   `FLASK_SECRET_KEY`), the unlock is gone. A durable approach: write
-   `"paid": true` into the scan JSON in `.scans/` after Stripe verification,
-   and have `results()` check that field as a fallback.
+3. **Paid reports are durable; the pay-to-start step is cookie-only.** A paid
+   or agency audit is written as its own scan file with `meta.paid: true`, and
+   `results()` reads that, so the report survives a lost cookie. Only the step
+   between `/payment-success` and the paid stream starting depends on
+   `session[f"paid_verified_{scan_id}"]`. That matters only for the single
+   report purchase (`/checkout/<scan_id>`), which nothing on the site links to
+   yet. Agencies start scans through their login. If the single purchase is
+   re-enabled, persist the verified payment server-side (webhook +
+   `metadata.scan_id`) before relying on it.
 
 4. **Scan storage is ephemeral on Render/Railway free tier.** `.scans/` lives
    on the container's filesystem. A redeploy or instance spin-down loses all

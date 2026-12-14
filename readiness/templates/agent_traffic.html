@@ -105,7 +105,7 @@
         <div class="agent-icon" style="background:rgba(34,197,94,0.12); color:var(--green);">G</div>
         <div>
           <h3>ChatGPT Shopping <span class="source-tag source-shopping">shopping</span></h3>
-          <p>OpenAI's shopping agent browses product pages, compares options, and can complete purchases on behalf of users. Reads pages through OpenAI's OAI-SearchBot and ChatGPT-User agents (GPTBot is OpenAI's training crawler).</p>
+          <p>ChatGPT answers shopping questions with product picks, prices and links, and supports checkout inside the chat for some merchants. OpenAI reads pages through OAI-SearchBot (search) and ChatGPT-User (pages fetched for a user); GPTBot is its training crawler.</p>
           <div class="agent-meta"><span>Operator: OpenAI</span> <span>Crawlers: OAI-SearchBot, ChatGPT-User</span></div>
         </div>
       </div>
@@ -114,7 +114,7 @@
         <div class="agent-icon" style="background:rgba(99,102,241,0.12); color:var(--accent);">P</div>
         <div>
           <h3>Perplexity Shopping <span class="source-tag source-shopping">shopping</span></h3>
-          <p>Perplexity's "Buy with Pro" lets users purchase products directly from search results. Reads your structured data to show prices and availability inline.</p>
+          <p>Perplexity answers shopping questions with products, prices and availability, and offers in-chat purchasing for some merchants.</p>
           <div class="agent-meta"><span>Operator: Perplexity AI</span> <span>Crawler: PerplexityBot</span></div>
         </div>
       </div>
@@ -123,7 +123,7 @@
         <div class="agent-icon" style="background:rgba(234,179,8,0.12); color:var(--yellow);">G</div>
         <div>
           <h3>Gemini Shopping <span class="source-tag source-shopping">shopping</span></h3>
-          <p>Google's Gemini surfaces product recommendations and pricing during conversations. Pulls from Google Shopping index and on-page structured data.</p>
+          <p>Gemini and Google's AI answers recommend products using Google's Shopping data and the pages Googlebot crawls, including your structured data.</p>
           <div class="agent-meta"><span>Operator: Google</span> <span>Crawler: Googlebot</span></div>
         </div>
       </div>
@@ -132,8 +132,8 @@
         <div class="agent-icon" style="background:rgba(168,85,247,0.12); color:#a855f7;">C</div>
         <div>
           <h3>Claude <span class="source-tag source-search">research</span></h3>
-          <p>Anthropic's Claude helps users research products, compare features, and find the best deals. Uses ClaudeBot to read product pages.</p>
-          <div class="agent-meta"><span>Operator: Anthropic</span> <span>Crawler: ClaudeBot</span></div>
+          <p>Claude helps users research and compare products. Anthropic reads pages through Claude-SearchBot (search) and Claude-User (pages fetched for a user); ClaudeBot is its training crawler.</p>
+          <div class="agent-meta"><span>Operator: Anthropic</span> <span>Crawlers: Claude-SearchBot, Claude-User</span></div>
         </div>
       </div>
 
@@ -141,7 +141,7 @@
         <div class="agent-icon" style="background:rgba(251,146,60,0.12); color:var(--orange);">A</div>
         <div>
           <h3>Amazon Rufus <span class="source-tag source-shopping">shopping</span></h3>
-          <p>Amazon's AI shopping assistant that helps users discover and compare products. If your product isn't readable by agents, Rufus recommends competitors.</p>
+          <p>Amazon's shopping assistant answers product questions inside Amazon, mainly from Amazon's own catalog. It matters most if you also sell on Amazon.</p>
           <div class="agent-meta"><span>Operator: Amazon</span> <span>Crawler: Amazonbot</span></div>
         </div>
       </div>
@@ -150,8 +150,8 @@
         <div class="agent-icon" style="background:rgba(139,139,150,0.12); color:var(--text-muted);">M</div>
         <div>
           <h3>Microsoft Copilot <span class="source-tag source-search">research</span></h3>
-          <p>Copilot in Edge and Bing helps users find products and compare prices. Uses BingBot to index your site and reads structured data for product info.</p>
-          <div class="agent-meta"><span>Operator: Microsoft</span> <span>Crawler: BingBot</span></div>
+          <p>Copilot (in Edge, Bing and Windows) answers shopping questions and compares prices, using Bing's index of your site.</p>
+          <div class="agent-meta"><span>Operator: Microsoft</span> <span>Crawler: Bingbot</span></div>
         </div>
       </div>
     </div>

@@ -740,6 +740,9 @@ footer {
   .nav-links { gap: 1rem; overflow-x: auto; white-space: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .nav-links::-webkit-scrollbar { display: none; }
   .nav-links a { font-size: 0.85rem; flex-shrink: 0; }
+  /* Long check titles get their own line instead of one word per line next to badges. */
+  .check-header { flex-wrap: wrap; row-gap: 0.25rem; }
+  .check-title { flex-basis: 100%; order: 10; }
   .input-row { flex-direction: column; }
   .score-number { font-size: 2.75rem; }
   .meta-row { flex-direction: column; gap: 0.25rem; }

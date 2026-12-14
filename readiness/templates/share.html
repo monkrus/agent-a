@@ -267,13 +267,8 @@
     </div>
     {% endif %}
 
-    <footer>
-      {% if agency_name %}
-      <p>Report by {{ agency_name }}</p>
-      {% else %}
-      <p>agent-a &middot; AI shopping test</p>
-      {% endif %}
-    </footer>
+    {% if agency_name %}<footer><p>Report by {{ agency_name }}</p></footer>{% endif %}
+    {% if not agency_name %}{% include "_footer.html" %}{% endif %}
   </div>
 
   <script>
