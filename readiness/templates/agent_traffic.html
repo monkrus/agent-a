@@ -94,25 +94,6 @@
       <h1>AI Agents Are Already Visiting Your Store</h1>
       <p class="subtitle">They browse products, compare prices, and try to buy &mdash; whether your site is ready or not.</p>
     </header>
-
-    <!-- The hook: numbers that matter -->
-    <div class="card">
-      <h2>The Scale of Agent Traffic</h2>
-      <p class="intel-subtitle">AI-powered shopping is no longer experimental. These agents visit product pages millions of times per day across e-commerce.</p>
-      <div class="impact-grid">
-        <div class="impact-box">
-          <div class="impact-num" style="color:var(--accent);">6</div>
-          <div class="impact-label">Major AI shopping agents active now</div>
-        </div>
-        <div class="impact-box">
-          <div class="impact-num" style="color:var(--yellow);">37%</div>
-          <div class="impact-label">of US adults have used AI to research products (Salesforce, 2026)</div>
-        </div>
-        <div class="impact-box">
-          <div class="impact-num" style="color:var(--red);">~60%</div>
-          <div class="impact-label">of DTC sites we've scanned block or confuse at least one agent</div>
-        </div>
-      </div>
     </div>
 
     <!-- Who's visiting -->
@@ -124,7 +105,7 @@
         <div class="agent-icon" style="background:rgba(34,197,94,0.12); color:var(--green);">G</div>
         <div>
           <h3>ChatGPT Shopping <span class="source-tag source-shopping">shopping</span></h3>
-          <p>OpenAI's shopping agent browses product pages, compares options, and can complete purchases on behalf of users. Uses GPTBot to crawl and index your catalog.</p>
+          <p>OpenAI's shopping agent browses product pages, compares options, and can complete purchases on behalf of users. Reads pages through OpenAI's OAI-SearchBot and ChatGPT-User agents (GPTBot is OpenAI's training crawler).</p>
           <div class="agent-meta"><span>Operator: OpenAI</span> <span>Crawler: GPTBot</span></div>
         </div>
       </div>
@@ -229,7 +210,7 @@ Agent finds no return policy &mdash; so it tells the shopper "unclear returns"
       </div>
 
       <p style="font-size:0.9rem; color:var(--text-muted); margin-top:0.75rem;">
-        These aren't edge cases. Across the DTC brands we've scanned, the average agent-readiness score is <strong style="color:var(--text);">57 out of 100</strong>. Most stores have at least two critical issues that cost them agent-driven sales.
+        These aren't edge cases. See how real stores score on the <a href="/leaderboard">leaderboard</a>.
       </p>
     </div>
 
@@ -252,7 +233,7 @@ Agent finds no return policy &mdash; so it tells the shopper "unclear returns"
           <div class="timeline-text">AI agents handle browse &rarr; compare &rarr; buy end-to-end. Agents that can't read your store send shoppers elsewhere.</div>
         </div>
         <div class="timeline-item future">
-          <div class="timeline-date">2027</div>
+          <div class="timeline-date">2027 (expected)</div>
           <div class="timeline-text">Autonomous purchasing agents manage routine reorders, gift shopping, and subscription decisions</div>
         </div>
       </div>
@@ -262,7 +243,7 @@ Agent finds no return policy &mdash; so it tells the shopper "unclear returns"
     <div class="card" style="text-align:center; border-color:var(--accent);">
       <h2>Find Out What Agents See on Your Store</h2>
       <p class="intel-subtitle" style="max-width:480px; margin:0 auto 1.25rem;">
-        Our free scan checks your product page against 32 agent-readiness signals and shows you exactly what's broken &mdash; in under a minute.
+        Our free scan checks your product page against {{ check_counts.free }} agent-readiness checks and shows you what's broken &mdash; in under a minute.
       </p>
       <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none; font-size:1.05rem;">
         Scan your store free

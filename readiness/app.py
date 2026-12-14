@@ -449,49 +449,16 @@ def _scan_stats() -> dict:
     finally:
         conn.close()
 
-    from urllib.parse import urlparse
-    domains_seen: dict[str, bool] = {}  # domain -> has_critical_or_high_fail
-
-    # Web scans
-    for f in SCANS_DIR.glob("*.json"):
-        try:
-            data = json.loads(f.read_text())
-            target = data.get("meta", {}).get("target", "")
-            domain = urlparse(target).netloc
-            if not domain:
-                continue
-            has_fail = any(
+    # Same population as the leaderboard: latest listable (public, readable
+    # product-page) scan per store, so the homepage and leaderboard agree.
+    import leaderboard as lb
+    domains_seen: dict[str, bool] = {}  # domain -> latest scan has critical/high FAIL
+    for data in lb.load_all_scans(keep=_is_listable_scan):
+        domain = lb._domain(data.get("meta", {}).get("target", ""))
+        if domain:
+            domains_seen[domain] = any(
                 r.get("verdict") == "FAIL" and r.get("severity_if_fail") in ("critical", "high")
-                for r in data.get("results", [])
-            )
-            # If we've seen this domain before, keep the worst result
-            if domain not in domains_seen:
-                domains_seen[domain] = has_fail
-            elif has_fail:
-                domains_seen[domain] = True
-        except (json.JSONDecodeError, OSError, PermissionError):
-            continue
-
-    # CLI scans
-    cli_dir = SCANS_DIR / "cli"
-    if cli_dir.is_dir():
-        for f in cli_dir.glob("*.json"):
-            try:
-                data = json.loads(f.read_text())
-                target = data.get("meta", {}).get("target", "")
-                domain = urlparse(target).netloc
-                if not domain:
-                    continue
-                has_fail = any(
-                    r.get("verdict") == "FAIL" and r.get("severity_if_fail") in ("critical", "high")
-                    for r in data.get("results", [])
-                )
-                if domain not in domains_seen:
-                    domains_seen[domain] = has_fail
-                elif has_fail:
-                    domains_seen[domain] = True
-            except (json.JSONDecodeError, OSError, PermissionError):
-                continue
+                for r in data.get("results", []))
 
     total = len(domains_seen)
     failing = sum(1 for v in domains_seen.values() if v)
@@ -3092,7 +3059,7 @@ def vision_report(name):
 
 @app.route("/agent-traffic")
 def agent_traffic_page():
-    return render_template("agent_traffic.html")
+    return render_template("agent_traffic.html", check_counts=_check_counts())
 
 
 @app.route("/api/agent-traffic", methods=["POST"])

@@ -176,7 +176,7 @@ def test_how_it_compares_numbers_from_code_and_no_competitor_names(client, monke
     monkeypatch.setenv("PAID_SCAN_N", "7")
     html = _html(client, "/how-it-compares")
     counts = appmod._check_counts()
-    assert f"the free scan runs {counts['free']} checks" in html
+    assert f"the free scan runs up to {counts['free']} checks" in html
     assert "reads the page 7 times per check" in html
     for name in ("Shopify's scanner", "Ottom", "ARC", "Paz", "Webscale", "AgentStoreScore",
                  "AI Commerce Audit", "Findwise", "Craftshift"):
@@ -192,3 +192,32 @@ def test_blog_post_structured_data_and_links(client):
     for name in ("Rothy", "SKIMS", "Cozey"):
         assert name not in html, name
     assert 'href="/blog/ask-the-store-agent"' in _html(client, "/blog")
+
+
+def test_public_copy_has_no_retired_claims(client):
+    """Claims removed in the Dec 2026 copy audit must not come back."""
+    retired = ["Most stores fail", "60x", "60&ndash;150x", "393%", "Most popular",
+               "It tries to buy", "for every failure", "32 agent-readiness",
+               "other 38 checks", "57 out of 100", "Typical engagement"]
+    for path in ("/", "/agency", "/agent-traffic", "/leaderboard", "/sample-report", "/how-it-compares"):
+        html = _html(client, path)
+        for phrase in retired:
+            assert phrase not in html, (path, phrase)
+
+
+def test_homepage_stats_match_leaderboard_population(client, tmp_path, monkeypatch):
+    import leaderboard as lb
+    monkeypatch.setattr(lb, "SCANS_DIR", tmp_path)
+    def w(name, target, passes, fail_sev=None, **meta):
+        res = [{"id": "RDY-001", "verdict": "PASS" if passes else "FAIL", "severity_if_fail": "critical"}]
+        if fail_sev:
+            res.append({"id": "RDY-099", "verdict": "FAIL", "severity_if_fail": fail_sev})
+        (tmp_path / f"{name}.json").write_text(json.dumps({"scan_id": name, "readiness_score": 50,
+            "results": res, "meta": {"target": target, "timestamp": "2026-12-01", **meta}}))
+    w("a", "https://a.example/products/x", True)                      # listed, passing
+    w("b", "https://b.example/products/x", True, fail_sev="high")     # listed, failing
+    w("c", "https://c.example/collections/all", True)                 # collection: not counted
+    w("d", "https://d.example/products/x", False)                     # blocked/unreadable: not counted
+    w("e", "https://e.example/products/x", True, paid=True)           # private: not counted
+    stats = appmod._scan_stats()
+    assert stats["total_brands"] == 2 and stats["failing_pct"] == 50

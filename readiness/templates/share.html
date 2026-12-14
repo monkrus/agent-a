@@ -63,7 +63,7 @@
   <div class="container">
     <header>
       <h1>AI Shopping Test: {{ domain }}</h1>
-      <p class="subtitle">We sent an AI agent to buy from <strong>{{ domain }}</strong>. Here's what happened.</p>
+      {% if has_traces %}<p class="subtitle">We sent an AI agent to shop on <strong>{{ domain }}</strong>. Here's what happened.</p>{% else %}<p class="subtitle">We checked <strong>{{ domain }}</strong> the way AI agents read it. Here's what we found.</p>{% endif %}
     </header>
 
     <!-- Readable vs Shoppable — the lead -->
@@ -261,7 +261,7 @@
     {% if not agency_name %}
     <div class="card paywall-card">
       <h2>Test Your Own Store</h2>
-      <p>See if AI shopping agents can actually buy from your product pages.</p>
+      <p>See if AI shopping agents can read your product pages, add to cart and reach checkout.</p>
       <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run a Shopping Test</a>
     </div>
     {% endif %}
