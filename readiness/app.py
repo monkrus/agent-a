@@ -52,6 +52,7 @@ import fixes as fixesmod   # noqa: E402
 import impact as impactmod # noqa: E402
 import intel as intelmod   # noqa: E402
 import scorers             # noqa: E402
+import categories          # noqa: E402
 import ucp_client          # noqa: E402
 import yaml                # noqa: E402
 import emailer             # noqa: E402
@@ -578,7 +579,7 @@ def _run_scan(target_url, n=None, pre_fetched_page=None, tier="free"):
         "meta": {
             "target": target_url, "pack": pack, "version": version,
             "n": n, "shopper": "anthropic" if tier == "paid" else "mock",
-            "tier": tier,
+            "tier": tier, "category": categories.detect_category(page),
             "timestamp": now.isoformat(timespec="seconds"),
             "page_status": page.get("status"),
             "duration_seconds": _elapsed,
@@ -1083,6 +1084,7 @@ def scan_stream():
             "meta": {
                 "target": url, "pack": pack, "version": version,
                 "n": n, "shopper": "mock", "tier": tier,
+                "category": categories.detect_category(page),
                 "timestamp": now.isoformat(timespec="seconds"),
                 "page_status": page.get("status"),
                 "duration_seconds": _elapsed,
@@ -1840,6 +1842,7 @@ def paid_scan_stream(scan_id):
         _paid_meta = {
                 "target": target_url, "pack": pack, "version": version,
                 "n": n, "shopper": "anthropic", "tier": "paid",
+                "category": categories.detect_category(page),
                 "timestamp": now.isoformat(timespec="seconds"),
                 "page_status": page.get("status"),
                 "duration_seconds": _elapsed,
