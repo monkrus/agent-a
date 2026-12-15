@@ -461,5 +461,11 @@
    "text": "- **Natori**: Wide size range, with some pretty, less basic styles."
   }
  ],
- "post_url": "/blog/ai-lingerie-recommendations"
+ "post_url": "/blog/ai-lingerie-recommendations",
+ "example": {
+  "label": "a US lingerie label",
+  "mentions": 0,
+  "question": "What's a good luxury lingerie gift for my girlfriend?",
+  "answer_excerpt": "Here are some ways to approach it.\n\n## Brands worth looking at\n- **Fleur du Mal**: Modern and sexy, with silk and lace. It's a good pick if she likes a bolder style.\n- **Agent Provocateur**: Classic luxury lingerie, more dramatic and statement-making.\n- **La Perla**: Italian, elegant and refined, with excellent construction.\n- **Eres**: Minimalist French pieces that are polished and understated.\n- **Hanro or Skin**: Very soft and comfortable, for a more everyday kind of luxury.\n- **Livy, Kiki de Montparnasse, or Rosie Huntington-Whiteley's Rosie for Auden**: Stylish options at a range of price points.\n\n## Safe choices if you're unsure\n- **A silk robe or chemise.** These are luxurious and flattering, and sizing is forgiving. They're the lowest-risk option."
+ }
 }

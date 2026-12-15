@@ -61,6 +61,12 @@ def test_quotes_are_verbatim():
     answers = [json.loads(f.read_text(encoding="utf-8"))["answer"] for f in ANSWERS.glob("*.json")]
     for q in s["quotes"]:
         assert any(q["text"] in a for a in answers), q["text"][:60]
+    assert any(s["example"]["answer_excerpt"] in a for a in answers)
+    cfg = json.loads((ANSWERS.parent / "example.json").read_text(encoding="utf-8"))
+    brand = next(b for b in json.loads((ANSWERS.parent / "brands.json").read_text(encoding="utf-8"))
+                 if b["name"] == cfg["brand"])
+    assert studies.build_example(ANSWERS, brand, cfg["label"], cfg["question"], cfg["lines"]) == s["example"]
+    assert cfg["brand"] not in json.dumps(s)   # anonymised in the published file
 
 
 @pytest.mark.skipif(not ANSWERS.is_dir(), reason="raw study answers are local-only")
@@ -70,3 +76,14 @@ def test_committed_counts_match_rebuild():
     rebuilt = studies.build_summary(ANSWERS, json.loads(brands_file.read_text(encoding="utf-8")),
                                     "lingerie", s["post_url"])
     assert rebuilt["brands"] == s["brands"] and rebuilt["answers_total"] == s["answers_total"]
+
+
+def test_build_example_counts_and_excerpts(tmp_path):
+    _answer(tmp_path, "q01_r1.json", "Line one about Natori.\nSecond line.\nThird.\nFourth.", q="Gift?")
+    _answer(tmp_path, "q02_r1.json", "Nothing here.", q="Other?")
+    ex = studies.build_example(tmp_path, {"name": "Natori", "aliases": []}, "a US label",
+                               question="Gift?", lines=2)
+    assert ex == {"label": "a US label", "mentions": 1, "question": "Gift?",
+                  "answer_excerpt": "Line one about Natori.\nSecond line."}
+    ex0 = studies.build_example(tmp_path, {"name": "Nobody", "aliases": []}, "x", question="Other?", lines=1)
+    assert ex0["mentions"] == 0 and ex0["answer_excerpt"] == "Nothing here."

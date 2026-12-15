@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% set runs = (study.answers_total / study.questions|length)|round(0)|int %}
+  {% set ex = study.example %}
+  {% set page_title = "Example: is AI recommending this lingerie brand? — Agent-A" %}
+  {% set page_desc = "A real, anonymised example: which brands Claude named for lingerie shoppers, and whether one brand appeared." %}
+  <title>{{ page_title }}</title>
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <style>
+    .ex-answer { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 1rem; font-size: 0.9rem; color: var(--text-muted); }
+    .ex-list { list-style: none; padding: 0; margin: 0; }
+    .container a { color: #a78bfa; }
+    .ex-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  {% include "_nav.html" %}
+  <div class="container">
+    <header>
+      <h1>Example: is AI recommending this brand?</h1>
+      <p class="subtitle">A real result for {{ ex.label }}, anonymised. Data from our <a href="{{ study.post_url }}">lingerie study</a>.</p>
+    </header>
+
+    <div class="card">
+      <h2>Named in {{ ex.mentions }} of {{ study.answers_total }} answers</h2>
+      <p>We asked Claude ({{ study.model }}, {{ study.location }}, {{ study.run_date }}) {{ study.questions|length }} questions lingerie shoppers ask, {{ runs }} times each. This brand, {{ ex.label }}, was named in {{ ex.mentions }} of the {{ study.answers_total }} answers.</p>
+    </div>
+
+    <div class="card">
+      <h2>Named instead</h2>
+      <ul class="ex-list">
+        {% for b in study.brands[:10] %}<li><span>{{ b.name }}</span><span style="color:var(--text-muted);">{{ b.mentions }} of {{ study.answers_total }} answers</span></li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>One answer, word for word</h2>
+      <p><strong>Asked:</strong> "{{ ex.question }}" (beginning of the answer)</p>
+      <div class="ex-answer">{{ ex.answer_excerpt | md_plain }}</div>
+    </div>
+
+    <div class="card">
+      <h2>What this does and doesn't show</h2>
+      <p>It shows who Claude named, counted from saved answers. It doesn't show why a brand was left out, or what other assistants say. Our <a href="{{ url_for('index') }}">free preview</a> checks how AI agents read your product page. Want this check for your store? <a href="mailto:sergeigodev@gmail.com?subject=Is%20AI%20recommending%20my%20store%3F">Get in touch</a>.</p>
+    </div>
+    {% include "_footer.html" %}
+  </div>
+</body>
+</html>

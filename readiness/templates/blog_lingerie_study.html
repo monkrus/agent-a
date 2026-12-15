@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% set runs = (study.answers_total / study.questions|length)|round(0)|int %}
+  {% set headline = "We asked Claude " ~ study.answers_total ~ " times which lingerie brands to buy. Here's who it named." %}
+  {% set page_title = headline ~ " — Agent-A" %}
+  {% set page_desc = "A " ~ study.questions|length ~ "-question study of which lingerie brands an AI assistant recommends to shoppers, with every count computed from saved answers." %}
+  <title>{{ page_title }}</title>
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta name="description" content="{{ page_desc }}">
+  {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  <script type="application/ld+json">
+  {{ {"@context": "https://schema.org", "@type": "BlogPosting",
+      "headline": headline, "description": page_desc, "url": canonical_url,
+      "datePublished": "2026-12-15",
+      "author": {"@type": "Person", "name": "Sergei Stadnik"},
+      "publisher": {"@type": "Organization", "name": "Agent-A"}} | tojson }}
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <style>
+    article { line-height: 1.7; }
+    article h2 { margin-top: 2rem; }
+    article p, article li { color: var(--text); }
+    article blockquote { border-left: 3px solid var(--accent); margin: 1rem 0; padding: 0.25rem 1rem; color: var(--text-muted); }
+    .post-meta { font-size: 0.85rem; color: var(--text-muted); }
+    article a { color: #a78bfa; }
+    .study-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .study-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
+    .study-table td:last-child { text-align: right; color: var(--text-muted); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  {% include "_nav.html" %}
+  <div class="container">
+    <p style="font-size:0.85rem;"><a href="{{ url_for('blog_index') }}" style="color:var(--text-muted);">&larr; Blog</a></p>
+    <article class="card">
+      <header>
+        <h1>{{ headline }}</h1>
+        <p class="post-meta">Sergei Stadnik &middot; December 15, 2026 &middot; answers collected {{ study.run_date }}</p>
+      </header>
+
+      <p>When a shopper asks an AI assistant for a good luxury lingerie gift, the answer names a handful of brands. Every other brand is simply not in the conversation. We wanted to see which lingerie brands make it in.</p>
+
+      <h2>How we tested</h2>
+      <p>We asked Claude ({{ study.model }}, with web search, location {{ study.location }}) {{ study.questions|length }} questions a lingerie shopper might ask. None of them named a brand. We asked each question {{ runs }} times, because answers vary, for {{ study.answers_total }} answers in total. Then we counted how many answers named each brand. A brand counts once per answer, however often it appears in that answer.</p>
+      <ul>
+        {% for q in study.questions %}<li>{{ q }}</li>{% endfor %}
+      </ul>
+
+      <h2>Who got named</h2>
+      <p>{{ study.brands|length }} brands were named at least once. These were named most often:</p>
+      <table class="study-table">
+        {% for b in study.brands[:15] %}<tr><td>{{ b.name }}</td><td>{{ b.mentions }} of {{ study.answers_total }} answers</td></tr>{% endfor %}
+      </table>
+
+      <h2>What the answers said</h2>
+      <p>Some lines from the answers, word for word:</p>
+      {% for q in study.quotes %}
+      <blockquote><strong>Asked:</strong> "{{ q.question }}"<br>{{ q.text | md_plain | replace('• ', '') }}</blockquote>
+      {% endfor %}
+
+      <h2>Not every answer came from a search</h2>
+      <p>In {{ study.answers_without_search }} of {{ study.answers_total }} answers, Claude didn't search the web at all; it answered from what it already knew. The other answers drew on pages found by search.</p>
+
+      <h2>What we can't tell you</h2>
+      <ul>
+        <li><strong>Why</strong> a brand was or wasn't named. We only observed who appeared, not the reason.</li>
+        <li>Whether ChatGPT, Gemini or Perplexity would answer the same way. This study used Claude only.</li>
+        <li>How often real shoppers ask these exact questions, or how this affects any brand's sales.</li>
+        <li>Whether results differ outside the {{ study.location }} or on another day. Answers change between runs.</li>
+      </ul>
+
+      <h2>Is your brand in the answer?</h2>
+      <p>Run a <a href="{{ url_for('index') }}">free preview</a> to see how AI agents read your product page. Want to know whether AI names your store? <a href="mailto:sergeigodev@gmail.com?subject=Is%20AI%20recommending%20my%20store%3F">Get in touch</a>, or see <a href="{{ url_for('example_competitor_check') }}">an example of this check for one brand</a>.</p>
+    </article>
+    {% include "_footer.html" %}
+  </div>
+</body>
+</html>

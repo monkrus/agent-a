@@ -89,12 +89,14 @@ def test_sitemap_lists_only_marketing_pages(client):
     resp = client.get("/sitemap.xml")
     assert resp.mimetype == "application/xml"
     locs = re.findall(r"<loc>(.*?)</loc>", resp.get_data(as_text=True))
-    assert locs[:9] == ["http://localhost/", "http://localhost/agency",
-                        "http://localhost/sample-report", "http://localhost/leaderboard",
-                        "http://localhost/agent-traffic", "http://localhost/checks",
-                        "http://localhost/how-it-compares", "http://localhost/blog",
-                        "http://localhost/blog/ask-the-store-agent"]
-    check_locs = locs[9:]
+    assert locs[:11] == ["http://localhost/", "http://localhost/agency",
+                         "http://localhost/sample-report", "http://localhost/leaderboard",
+                         "http://localhost/agent-traffic", "http://localhost/checks",
+                         "http://localhost/how-it-compares", "http://localhost/blog",
+                         "http://localhost/blog/ask-the-store-agent",
+                         "http://localhost/blog/ai-lingerie-recommendations",
+                         "http://localhost/example/competitor-check"]
+    check_locs = locs[11:]
     assert len(check_locs) == appmod._check_counts()["total"]
     assert all(re.fullmatch(r"http://localhost/checks/rdy-\d{3}", u) for u in check_locs)
     # no report pages in the sitemap

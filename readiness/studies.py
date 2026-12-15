@@ -53,6 +53,17 @@ def build_summary(answers_dir: Path, brands: list[dict], category: str, post_url
     }
 
 
+def build_example(answers_dir: Path, brand: dict, label: str, question: str, lines: int = 12) -> dict:
+    """Anonymised example for one brand: how many answers named it, plus the
+    first `lines` lines (verbatim) of the first answer to `question`."""
+    records = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(Path(answers_dir).glob("*.json"))]
+    pats = [_pattern(t) for t in [brand["name"], *brand.get("aliases", [])]]
+    mentions = sum(1 for r in records if any(p.search(r.get("answer", "")) for p in pats))
+    answer = next((r["answer"] for r in records if r.get("question") == question), "")
+    return {"label": label, "mentions": mentions, "question": question,
+            "answer_excerpt": "\n".join(answer.splitlines()[:lines]).strip()}
+
+
 def load_study(category: str) -> dict | None:
     """Published study for a category, or None if absent/invalid."""
     if not category or not _SAFE_NAME.match(category):

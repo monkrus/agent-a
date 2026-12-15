@@ -668,13 +668,14 @@
       <p style="font-size:0.9rem; font-weight:600; color:var(--text); margin:0.75rem 0 0.25rem;">What you get:</p>
       <ul style="list-style:none; padding:0; margin:0.5rem 0;">
         <li style="padding:0.4rem 0;"><strong style="color:#60a5fa;">{{ stats.check_counts.paid }} checks</strong> <span style="color:var(--text-muted);">(vs {{ stats.check_counts.free }} structural)</span> — adds AI extraction tests + browser purchase flows</li>
-        <li style="padding:0.4rem 0;"><strong style="color:#a78bfa;">Real AI extraction test</strong> — an AI shopper visits your page 10 times, extracts price, availability, product name, return policy, and shipping. Graded on accuracy and consistency</li>
+        <li style="padding:0.4rem 0;"><strong style="color:#a78bfa;">Real AI extraction test</strong> — an AI shopper reads your page 10 times, extracts price, availability, product name, return policy, and shipping. Graded on accuracy and consistency</li>
         <li style="padding:0.4rem 0;"><strong style="color:#f472b6;">5 browser purchase flows</strong> — an AI agent opens a real browser and tries: add to cart, search, checkout, homepage navigation, and related products</li>
         <li style="padding:0.4rem 0;"><strong style="color:#facc15;">Revenue impact estimate</strong> — monthly/annual loss range based on your failure pattern, with transparent math</li>
         <li style="padding:0.4rem 0;"><strong style="color:#4ade80;">Copy-paste fix recipes</strong> — Code and instructions for failing checks, cross-referenced by root cause</li>
         <li style="padding:0.4rem 0;"><strong style="color:#818cf8;">White-label reports</strong> — branded PDF-ready reports you can share with clients or your dev team</li>
       </ul>
 
+      <p style="font-size:0.9rem; margin:0.5rem 0;"><a href="{{ url_for('example_competitor_check') }}" style="color:#a78bfa;">See a real example: is AI recommending this lingerie brand?</a></p>
       <p style="font-size:0.9rem; color:var(--text-muted); margin:0.5rem 0;">Full audits are available through agency accounts. Credit packs start at $199 for 10 scans.</p>
       <a href="{{ url_for('agency_landing') }}" class="btn-pay" style="display:inline-block;text-decoration:none;text-align:center;">Create agency account</a>
     </div>

@@ -2086,7 +2086,8 @@ INDEXABLE_ENDPOINTS = ("index", "agency_landing", "sample_report",
                        "blog_index", "blog_store_agent")
 SITEMAP_ENDPOINTS = ("index", "agency_landing", "sample_report",
                      "leaderboard_page", "agent_traffic_page", "checks_index",
-                     "how_it_compares", "blog_index", "blog_store_agent")
+                     "how_it_compares", "blog_index", "blog_store_agent",
+                     "blog_lingerie_study", "example_competitor_check")
 
 
 def _is_non_production() -> bool:
@@ -3097,6 +3098,9 @@ def how_it_compares():
 
 
 BLOG_POSTS = [
+    {"endpoint": "blog_lingerie_study", "date": "December 15, 2026",
+     "title": "We asked Claude 40 times which lingerie brands to buy. Here's who it named.",
+     "summary": "Which lingerie brands an AI assistant names for shopper questions, counted from saved answers."},
     {"endpoint": "blog_store_agent", "date": "December 13, 2026",
      "title": "I asked two Shopify stores' own AI agents what shipping costs. Neither could answer.",
      "summary": "Both stores' AI agents, asked over UCP, missed shipping details their websites showed."},
@@ -3111,6 +3115,34 @@ def blog_index():
 @app.route("/blog/ask-the-store-agent")
 def blog_store_agent():
     return render_template("blog_store_agent.html")
+
+
+@app.template_filter("md_plain")
+def md_plain(text: str) -> str:
+    """Display-only: drop markdown marks (bold, heading hashes, list dashes)
+    from a quoted AI answer. The words stay exactly as answered."""
+    lines = []
+    for ln in (text or "").splitlines():
+        ln = _re.sub(r"^\s*#{1,6}\s+", "", ln)     # "## Heading" -> "Heading"
+        ln = _re.sub(r"^\s*[-*]\s+", "• ", ln)     # "- item" -> "• item"
+        lines.append(ln.replace("**", ""))
+    return "\n".join(lines)
+
+
+@app.route("/blog/ai-lingerie-recommendations")
+def blog_lingerie_study():
+    study = studies.load_study("lingerie")
+    if not study:
+        abort(404)
+    return render_template("blog_lingerie_study.html", study=study)
+
+
+@app.route("/example/competitor-check")
+def example_competitor_check():
+    study = studies.load_study("lingerie")
+    if not study or not study.get("example"):
+        abort(404)
+    return render_template("example_competitor_check.html", study=study)
 
 
 @app.route("/sample-report")

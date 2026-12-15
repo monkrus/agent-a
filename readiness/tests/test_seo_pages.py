@@ -275,3 +275,67 @@ def test_white_label_share_has_no_agent_a_tools(client, tmp_path):
     assert "Report by Acme Digital" in html
     for leak in ("Compare Against a Competitor", "Embed Badge", "built by", "Run the free preview"):
         assert leak not in html, leak
+
+
+_FAKE_STUDY = {
+    "category": "lingerie", "model": "claude-sonnet-5-5", "location": "US", "run_date": "2026-12-15",
+    "questions": ["Q one?", "Q two?"], "answers_total": 40, "answers_without_search": 11,
+    "brands": [{"name": "Brand Alpha", "domain": None, "mentions": 37},
+               {"name": "Brand Beta", "domain": None, "mentions": 12}],
+    "quotes": [{"brand": "Brand Alpha", "question": "Q one?", "text": "Brand Alpha is lovely."}],
+    "example": {"label": "a US lingerie label", "mentions": 0, "question": "Q one?",
+                "answer_excerpt": "Top picks: Brand Alpha and Brand Beta."},
+    "post_url": "/blog/ai-lingerie-recommendations"}
+
+
+def test_example_and_post_render_counts_from_study(client, monkeypatch):
+    import studies
+    monkeypatch.setattr(studies, "load_study", lambda c: _FAKE_STUDY if c == "lingerie" else None)
+    for path in ("/blog/ai-lingerie-recommendations", "/example/competitor-check"):
+        html = _html(client, path)
+        assert "37 of 40" in html, path
+        assert "Brand Alpha" in html, path
+    ex = _html(client, "/example/competitor-check")
+    assert "0 of 40" in ex and "a US lingerie label" in ex
+    post = _html(client, "/blog/ai-lingerie-recommendations")
+    assert "11 of 40" in post and "Brand Alpha is lovely." in post
+    assert "What we can't tell you" in post
+
+
+def test_post_listed_and_in_sitemap(client):
+    assert "/blog/ai-lingerie-recommendations" in _html(client, "/blog")
+    sm = client.get("/sitemap.xml").get_data(as_text=True)
+    assert "/blog/ai-lingerie-recommendations" in sm and "/example/competitor-check" in sm
+    assert "/example/competitor-check" in _html(client, "/agency")
+
+
+def test_example_is_anonymised(client):
+    """No never-named campaign brand may appear on the public example page."""
+    import csv
+    tracker = pathlib.Path(__file__).resolve().parents[2] / "outreach" / "lingerie-campaign" / "tracker.csv"
+    if not tracker.exists():
+        pytest.skip("campaign tracker is local-only")
+    import studies
+    named = {b["name"] for b in (studies.load_study("lingerie") or {}).get("brands", [])}
+    html = _html(client, "/example/competitor-check")
+    study_dir = tracker.parents[2] / "clients" / "lingerie-study"
+    counted = {x["name"] for x in json.loads((study_dir / "brands.json").read_text(encoding="utf-8"))}
+    example_brand = json.loads((study_dir / "example.json").read_text(encoding="utf-8"))["brand"]
+    assert example_brand not in html
+    for row in csv.DictReader(open(tracker, encoding="utf-8")):
+        b = row["brand"]
+        # Never-named campaign brands that the study counts must not appear.
+        if (row.get("vertical") or "").lower().startswith("linger") and b in counted and b not in named:
+            assert b not in html, b
+
+
+def test_study_quotes_render_without_markdown_marks(client, monkeypatch):
+    import studies
+    fake = dict(_FAKE_STUDY, quotes=[{"brand": "Brand Alpha", "question": "Q one?",
+                                      "text": "- **Brand Alpha** (Italy) is great."}],
+                example=dict(_FAKE_STUDY["example"], answer_excerpt="## Picks\n- **Brand Alpha**: nice."))
+    monkeypatch.setattr(studies, "load_study", lambda c: fake)
+    post = _html(client, "/blog/ai-lingerie-recommendations")
+    assert "Brand Alpha (Italy) is great." in post and "**" not in post
+    ex = _html(client, "/example/competitor-check")
+    assert "Picks" in ex and "Brand Alpha: nice." in ex and "**" not in ex and "## " not in ex
