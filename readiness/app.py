@@ -53,6 +53,7 @@ import impact as impactmod # noqa: E402
 import intel as intelmod   # noqa: E402
 import scorers             # noqa: E402
 import categories          # noqa: E402
+import studies             # noqa: E402
 import ucp_client          # noqa: E402
 import yaml                # noqa: E402
 import emailer             # noqa: E402
@@ -1243,7 +1244,7 @@ def results(scan_id):
     rescan_promo = data.get("meta", {}).get("rescan_promo_code")
     scan_count = _get_scan_count()
     check_counts = _check_counts()
-    return render_template("results.html", data=data, paid=paid,
+    return render_template("results.html", **_study_context(data), data=data, paid=paid,
                            has_stripe=has_stripe, dev_mode=dev_mode,
                            payment_error=payment_error,
                            email_sent_to=email_sent_to, team_sent=team_sent, send_msg=send_msg,
@@ -2518,6 +2519,14 @@ def _layer_scores(results):
             for lay, v in layers.items()}
 
 
+def _study_context(data: dict) -> dict:
+    """Category study (if any) for a scan, plus its domain for "(this store)"."""
+    from urllib.parse import urlparse
+    host = (urlparse(data.get("meta", {}).get("target", "")).hostname or "").lower()
+    return {"study": studies.load_study(categories.category_for_scan(data) or ""),
+            "store_domain": host.removeprefix("www.") or None}
+
+
 def _is_full_audit(data: dict) -> bool:
     """True when the AI shopper actually ran (paid/agency audit), so pages
     may talk about shopper runs and purchase attempts."""
@@ -2597,7 +2606,7 @@ def share(scan_id):
     prev_scan = _find_previous_scan(data.get("meta", {}).get("target", ""),
                                     data.get("scan_id", ""))
 
-    return render_template("share.html",
+    return render_template("share.html", **_study_context(data),
                            data=data, score=score, domain=domain,
                            layers=layers, findings=findings,
                            readable_score=rs_scores["readable"],

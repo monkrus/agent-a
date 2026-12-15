@@ -96,6 +96,8 @@
       </div>
     </div>
 
+    {% if study and not agency_name %}{% include "partials/category_card.html" %}{% endif %}
+
     <!-- Before/after comparison -->
     {# Only compare like with like: a free preview (fewer checks) vs a full audit is not a score change. #}
     {% if prev_scan and prev_scan.score is not none and score is not none

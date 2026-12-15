@@ -1,0 +1,25 @@
+{# Lingerie (category) study card. Context: study (studies.load_study), store_domain. #}
+{% set total = study.answers_total %}
+{% set listed = study.brands[:5] %}
+{% set own = (study.brands | selectattr("domain", "equalto", store_domain) | list) if store_domain else [] %}
+<div class="card">
+  <h2>Who AI recommends for {{ study.category }} shoppers</h2>
+  <p class="intel-subtitle">We asked Claude {{ study.questions|length }} questions {{ study.category }} shoppers ask, {{ (total / (study.questions|length)) | round(0) | int }} times each. These brands were named most often:</p>
+  <ul style="list-style:none; padding:0; margin:0.5rem 0;">
+    {% for b in listed %}
+    <li style="display:flex; justify-content:space-between; gap:1rem; padding:0.35rem 0; border-bottom:1px solid var(--border); flex-wrap:wrap;">
+      <span>{{ b.name }}{% if store_domain and b.domain == store_domain %} <strong>(this store)</strong>{% endif %}</span>
+      <span style="color:var(--text-muted);">{{ b.mentions }} of {{ total }} answers</span>
+    </li>
+    {% endfor %}
+    {% for b in own if b not in listed %}
+    <li style="display:flex; justify-content:space-between; gap:1rem; padding:0.35rem 0; flex-wrap:wrap;">
+      <span>{{ b.name }} <strong>(this store)</strong></span>
+      <span style="color:var(--text-muted);">{{ b.mentions }} of {{ total }} answers</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if study.brands|length > 5 %}<p style="font-size:0.9rem; color:var(--text-muted); margin:0.25rem 0;">and {{ study.brands|length - 5 }} more brands named.</p>{% endif %}
+  <p style="margin:0.75rem 0 0.25rem;">Want to know if AI names your store? <a href="mailto:sergeigodev@gmail.com?subject=Is%20AI%20recommending%20my%20store%3F" style="color:#a78bfa;">Get in touch</a> &middot; <a href="{{ study.post_url }}" style="color:#a78bfa;">Read the full study</a></p>
+  <p style="font-size:0.8rem; color:var(--text-muted); margin:0.25rem 0 0;">Claude ({{ study.model }}), {{ study.location }}, {{ study.run_date }}. {{ study.answers_without_search }} of {{ total }} answers used no web search. Counts show how many answers named each brand.</p>
+</div>

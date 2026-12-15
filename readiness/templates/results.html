@@ -175,6 +175,8 @@
     </div>
     {% endif %}
 
+    {% if study %}{% include "partials/category_card.html" %}{% endif %}
+
     <!-- ACCESS BLOCKED — primary finding -->
     {% if access_blocked %}
     <div class="card" style="border:1px solid rgba(239,68,68,0.4); background:rgba(239,68,68,0.04);">
