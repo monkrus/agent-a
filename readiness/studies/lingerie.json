@@ -1,0 +1,465 @@
+{
+ "category": "lingerie",
+ "model": "claude-sonnet-5-5",
+ "location": "US",
+ "run_date": "2026-12-15",
+ "questions": [
+  "What are the best luxury lingerie brands right now?",
+  "Where can I buy a pretty bra for a big bust that actually gives good support?",
+  "What's a good luxury lingerie gift for my girlfriend?",
+  "What's the best comfortable wireless bra that still looks nice?",
+  "Which lingerie brands make good bras for small busts?",
+  "What are the best silk lingerie or sleepwear brands?",
+  "Where can I buy nude bras that match darker skin tones?",
+  "What are the best sustainable or ethical lingerie brands?",
+  "What's the most comfortable everyday underwear brand for women?",
+  "What are the best bridal lingerie brands?"
+ ],
+ "answers_total": 40,
+ "answers_without_search": 11,
+ "brands": [
+  {
+   "name": "Natori",
+   "domain": "natori.com",
+   "mentions": 18
+  },
+  {
+   "name": "La Perla",
+   "domain": "laperla.com",
+   "mentions": 16
+  },
+  {
+   "name": "Cosabella",
+   "domain": "cosabella.com",
+   "mentions": 15
+  },
+  {
+   "name": "Fleur du Mal",
+   "domain": "fleurdumal.com",
+   "mentions": 15
+  },
+  {
+   "name": "SKIMS",
+   "domain": "skims.com",
+   "mentions": 15
+  },
+  {
+   "name": "Agent Provocateur",
+   "domain": "agentprovocateur.com",
+   "mentions": 14
+  },
+  {
+   "name": "Wacoal",
+   "domain": null,
+   "mentions": 14
+  },
+  {
+   "name": "Aerie",
+   "domain": null,
+   "mentions": 11
+  },
+  {
+   "name": "Kiki de Montparnasse",
+   "domain": "kikidm.com",
+   "mentions": 11
+  },
+  {
+   "name": "ThirdLove",
+   "domain": "thirdlove.com",
+   "mentions": 11
+  },
+  {
+   "name": "Eberjey",
+   "domain": "eberjey.com",
+   "mentions": 9
+  },
+  {
+   "name": "Victoria's Secret",
+   "domain": "victoriassecret.com",
+   "mentions": 9
+  },
+  {
+   "name": "Araks",
+   "domain": "araks.com",
+   "mentions": 8
+  },
+  {
+   "name": "CUUP",
+   "domain": "shopcuup.com",
+   "mentions": 8
+  },
+  {
+   "name": "Journelle",
+   "domain": "journelle.com",
+   "mentions": 8
+  },
+  {
+   "name": "Panache",
+   "domain": null,
+   "mentions": 8
+  },
+  {
+   "name": "Savage X Fenty",
+   "domain": "savagex.com",
+   "mentions": 8
+  },
+  {
+   "name": "Auden",
+   "domain": null,
+   "mentions": 7
+  },
+  {
+   "name": "Hanro",
+   "domain": null,
+   "mentions": 7
+  },
+  {
+   "name": "Olivia von Halle",
+   "domain": null,
+   "mentions": 7
+  },
+  {
+   "name": "Chantelle",
+   "domain": "us.chantelle.com",
+   "mentions": 6
+  },
+  {
+   "name": "Commando",
+   "domain": "wearcommando.com",
+   "mentions": 6
+  },
+  {
+   "name": "Fantasie",
+   "domain": null,
+   "mentions": 6
+  },
+  {
+   "name": "Freya",
+   "domain": null,
+   "mentions": 6
+  },
+  {
+   "name": "Simone Pérèle",
+   "domain": null,
+   "mentions": 6
+  },
+  {
+   "name": "Calvin Klein",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Carine Gilson",
+   "domain": "carinegilson.com",
+   "mentions": 5
+  },
+  {
+   "name": "Chantal Thomass",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Elomi",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Eres",
+   "domain": "eresparis.com",
+   "mentions": 5
+  },
+  {
+   "name": "Honeylove",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Lively",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Lunya",
+   "domain": "lunya.co",
+   "mentions": 5
+  },
+  {
+   "name": "PROCLAIM",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Parade",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Spanx",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Uye Surana",
+   "domain": null,
+   "mentions": 5
+  },
+  {
+   "name": "Anekdot",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "Aubade",
+   "domain": "aubade.com",
+   "mentions": 4
+  },
+  {
+   "name": "Bali",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "Bluebella",
+   "domain": "bluebella.com",
+   "mentions": 4
+  },
+  {
+   "name": "Bravissimo",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "Brook There",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "Cloud Blvd",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "For Love & Lemons",
+   "domain": "forloveandlemons.com",
+   "mentions": 4
+  },
+  {
+   "name": "Intimissimi",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "JulieMay",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "MeUndies",
+   "domain": "meundies.com",
+   "mentions": 4
+  },
+  {
+   "name": "NOO",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "Negative Underwear",
+   "domain": "negativeunderwear.com",
+   "mentions": 4
+  },
+  {
+   "name": "Nubian Skin",
+   "domain": "nubianskin.com",
+   "mentions": 4
+  },
+  {
+   "name": "Only Hearts",
+   "domain": "onlyhearts.com",
+   "mentions": 4
+  },
+  {
+   "name": "Qrucifix",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "Quince",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "Underprotection",
+   "domain": "underprotection.eu",
+   "mentions": 4
+  },
+  {
+   "name": "Uniqlo",
+   "domain": null,
+   "mentions": 4
+  },
+  {
+   "name": "ColieCo",
+   "domain": null,
+   "mentions": 3
+  },
+  {
+   "name": "Derek Rose",
+   "domain": null,
+   "mentions": 3
+  },
+  {
+   "name": "EBY",
+   "domain": "joineby.com",
+   "mentions": 3
+  },
+  {
+   "name": "Fleur of England",
+   "domain": "fleurofengland.com",
+   "mentions": 3
+  },
+  {
+   "name": "Hanky Panky",
+   "domain": "hankypanky.com",
+   "mentions": 3
+  },
+  {
+   "name": "I.D. Sarrieri",
+   "domain": "sarrieri.com",
+   "mentions": 3
+  },
+  {
+   "name": "Maison Lejaby",
+   "domain": null,
+   "mentions": 3
+  },
+  {
+   "name": "Rosie for Marks & Spencer",
+   "domain": null,
+   "mentions": 3
+  },
+  {
+   "name": "Sleeper",
+   "domain": null,
+   "mentions": 3
+  },
+  {
+   "name": "Baserange",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "Curvy Kate",
+   "domain": "curvykate.com",
+   "mentions": 2
+  },
+  {
+   "name": "Empreinte",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "LAKE",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "Lilysilk",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "Love Stories",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "Myla",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "Pepper",
+   "domain": "wearpepper.com",
+   "mentions": 2
+  },
+  {
+   "name": "Torlowei",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "TruNude",
+   "domain": null,
+   "mentions": 2
+  },
+  {
+   "name": "True & Co",
+   "domain": "trueandco.com",
+   "mentions": 2
+  },
+  {
+   "name": "Coco de Mer",
+   "domain": "coco-de-mer.com",
+   "mentions": 1
+  },
+  {
+   "name": "Elle Macpherson Intimates",
+   "domain": null,
+   "mentions": 1
+  },
+  {
+   "name": "Harper Wilde",
+   "domain": "harperwilde.com",
+   "mentions": 1
+  },
+  {
+   "name": "Lise Charmel",
+   "domain": "lisecharmel.com",
+   "mentions": 1
+  },
+  {
+   "name": "Montelle Intimates",
+   "domain": "montelle.com",
+   "mentions": 1
+  },
+  {
+   "name": "Pour Moi",
+   "domain": "pourmoi.co.uk",
+   "mentions": 1
+  },
+  {
+   "name": "Rosamosario",
+   "domain": null,
+   "mentions": 1
+  },
+  {
+   "name": "Thistle & Spire",
+   "domain": "thistleandspire.com",
+   "mentions": 1
+  },
+  {
+   "name": "Wolford",
+   "domain": null,
+   "mentions": 1
+  }
+ ],
+ "quotes": [
+  {
+   "brand": "La Perla",
+   "question": "What are the best luxury lingerie brands right now?",
+   "text": "- **La Perla** (Italy, founded 1954) is the most consistent pick. Reviewers call it the benchmark for lace lingerie and silk nightwear, and a go-to for bridal lingerie. It is also the priciest and has more limited sizing."
+  },
+  {
+   "brand": "Nubian Skin",
+   "question": "Where can I buy nude bras that match darker skin tones?",
+   "text": "- **Nubian Skin** is the one most often recommended for darker skin. It specializes in lingerie and hosiery for women of color, with nude shades designed for darker skin tones. One roundup lists 7 nude shades in sizes 28B–40G for its Naked bra, at about $56."
+  },
+  {
+   "brand": "Natori",
+   "question": "Which lingerie brands make good bras for small busts?",
+   "text": "- **Natori**: Wide size range, with some pretty, less basic styles."
+  }
+ ],
+ "post_url": "/blog/ai-lingerie-recommendations"
+}
