@@ -8,18 +8,22 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-_LINGERIE = re.compile(
-    r"\b(bras?|bralettes?|lingerie|panty|panties|thongs?|bodysuits?|chemises?|babydolls?|"
-    r"corsets?|garters?|negligees?|knickers|balconettes?|plunge bra)\b", re.I)
+# Unambiguous words count on their own. "bra-friendly" (a dress) doesn't.
+_STRONG = re.compile(
+    r"\b(bras?(?!-)|bralettes?|lingerie|panty|panties|babydolls?|corsets?|negligees?|"
+    r"knickers|balconettes?|plunge bra)\b", re.I)
+# Words with common non-lingerie meanings (flip-flop "thongs", baby
+# bodysuits, chemise dresses, garter snakes) need lingerie context.
+_WEAK = re.compile(r"\b(thongs?|bodysuits?|chemises?|garters?)\b", re.I)
+_CONTEXT = re.compile(r"\b(lingerie|intimates|underwear|lace|sheer)\b", re.I)
 _SPORTS_BRA = re.compile(r"\bsports?\s+bras?\b", re.I)
 
 
 def _is_lingerie(text: str) -> bool:
-    hits = _LINGERIE.findall(text or "")
-    if not hits:
-        return False
-    # "sports bra" alone is activewear, not lingerie.
-    return bool(_LINGERIE.search(_SPORTS_BRA.sub(" ", text)))
+    text = _SPORTS_BRA.sub(" ", text or "")   # "sports bra" is activewear
+    if _STRONG.search(text):
+        return True
+    return bool(_WEAK.search(text) and _CONTEXT.search(text))
 
 
 def _identity_fields(page: dict) -> list[str]:
@@ -53,7 +57,7 @@ def _identity_fields(page: dict) -> list[str]:
 
 def detect_category(page: dict) -> str | None:
     """Category of the scanned product page, or None. Today: "lingerie" only."""
-    if any(_is_lingerie(f) for f in _identity_fields(page or {})):
+    if _is_lingerie(" | ".join(_identity_fields(page or {}))):
         return "lingerie"
     return None
 

@@ -51,7 +51,7 @@
       </ul>
 
       <h2>Who got named</h2>
-      <p>{{ study.brands|length }} brands were named at least once. These were named most often:</p>
+      <p>We tracked {{ study.brands|length }} brands that were named at least once (a hand-checked list; a brand we didn't list isn't counted). Of the brands we tracked, these were named most often:</p>
       <table class="study-table">
         {% for b in study.brands[:15] %}<tr><td>{{ b.name }}</td><td>{{ b.mentions }} of {{ study.answers_total }} answers</td></tr>{% endfor %}
       </table>
@@ -63,7 +63,7 @@
       {% endfor %}
 
       <h2>Not every answer came from a search</h2>
-      <p>In {{ study.answers_without_search }} of {{ study.answers_total }} answers, Claude didn't search the web at all; it answered from what it already knew. The other answers drew on pages found by search.</p>
+      <p>In {{ study.answers_without_search }} of {{ study.answers_total }} answers, Claude didn't search the web at all; it answered from what it already knew. In the other answers it ran at least one web search.</p>
 
       <h2>What we can't tell you</h2>
       <ul>

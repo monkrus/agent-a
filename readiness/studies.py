@@ -74,4 +74,7 @@ def load_study(category: str) -> dict | None:
         return None
     if not isinstance(data, dict) or not isinstance(data.get("brands"), list):
         return None
+    # Pages divide by these; a study without them can't be rendered.
+    if not data.get("questions") or not isinstance(data.get("answers_total"), int) or data["answers_total"] < 1:
+        return None
     return data

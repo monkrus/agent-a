@@ -3099,7 +3099,7 @@ def how_it_compares():
 
 BLOG_POSTS = [
     {"endpoint": "blog_lingerie_study", "date": "December 15, 2026",
-     "title": "We asked Claude 40 times which lingerie brands to buy. Here's who it named.",
+     "title": "We asked Claude which lingerie brands to buy. Here's who it named.",
      "summary": "Which lingerie brands an AI assistant names for shopper questions, counted from saved answers."},
     {"endpoint": "blog_store_agent", "date": "December 13, 2026",
      "title": "I asked two Shopify stores' own AI agents what shipping costs. Neither could answer.",

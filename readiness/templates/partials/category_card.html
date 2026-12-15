@@ -19,7 +19,7 @@
     </li>
     {% endfor %}
   </ul>
-  {% if study.brands|length > 5 %}<p style="font-size:0.9rem; color:var(--text-muted); margin:0.25rem 0;">and {{ study.brands|length - 5 }} more brands named.</p>{% endif %}
+  {% if study.brands|length > 5 %}<p style="font-size:0.9rem; color:var(--text-muted); margin:0.25rem 0;">and {{ study.brands|length - 5 }} more tracked brands named.</p>{% endif %}
   <p style="margin:0.75rem 0 0.25rem;">Want to know if AI names your store? <a href="mailto:sergeigodev@gmail.com?subject=Is%20AI%20recommending%20my%20store%3F" style="color:#a78bfa;">Get in touch</a> &middot; <a href="{{ study.post_url }}" style="color:#a78bfa;">Read the full study</a></p>
   <p style="font-size:0.8rem; color:var(--text-muted); margin:0.25rem 0 0;">Claude ({{ study.model }}), {{ study.location }}, {{ study.run_date }}. {{ study.answers_without_search }} of {{ total }} answers used no web search. Counts show how many answers named each brand.</p>
 </div>

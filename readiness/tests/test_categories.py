@@ -49,3 +49,12 @@ def test_free_scan_stores_category(tmp_path, monkeypatch):
     assert done, body[-500:]
     saved = json.loads((tmp_path / f"{done[0]['scan_id']}.json").read_text(encoding="utf-8"))
     assert saved["meta"]["category"] == "lingerie"
+
+
+def test_ambiguous_words_need_lingerie_context():
+    for title in ("Havaianas Slim Thongs - Black", "Organic Cotton Baby Bodysuit 3-Pack",
+                  "Silk Chemise Dress", "Bra-Friendly Maxi Dress", "Garter Snake Plush"):
+        assert detect_category({"title": title}) is None, title
+    assert detect_category({"title": "Lace Thong in Black"}) == "lingerie"
+    assert detect_category({"title": "Silk Chemise", "jsonld": [{"@type": "Product", "name": "Silk Chemise",
+                                                                  "category": "Lingerie"}]}) == "lingerie"

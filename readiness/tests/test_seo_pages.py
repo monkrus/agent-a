@@ -339,3 +339,11 @@ def test_study_quotes_render_without_markdown_marks(client, monkeypatch):
     assert "Brand Alpha (Italy) is great." in post and "**" not in post
     ex = _html(client, "/example/competitor-check")
     assert "Picks" in ex and "Brand Alpha: nice." in ex and "**" not in ex and "## " not in ex
+
+
+def test_post_wording_and_listing_are_data_driven(client):
+    post = _html(client, "/blog/ai-lingerie-recommendations")
+    assert "drew on pages found by search" not in post
+    assert "brands we tracked" in post
+    import app as _a
+    assert not any(ch.isdigit() for ch in [p for p in _a.BLOG_POSTS if p["endpoint"] == "blog_lingerie_study"][0]["title"])

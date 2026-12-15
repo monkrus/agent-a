@@ -87,3 +87,19 @@ def test_build_example_counts_and_excerpts(tmp_path):
                   "answer_excerpt": "Line one about Natori.\nSecond line."}
     ex0 = studies.build_example(tmp_path, {"name": "Nobody", "aliases": []}, "x", question="Other?", lines=1)
     assert ex0["mentions"] == 0 and ex0["answer_excerpt"] == "Nothing here."
+
+
+def test_load_study_rejects_unrenderable(tmp_path, monkeypatch):
+    monkeypatch.setattr(studies, "STUDIES_DIR", tmp_path)
+    for bad in ('{"brands": [], "questions": [], "answers_total": 4}',
+                '{"brands": [], "questions": ["q"], "answers_total": 0}',
+                '{"brands": [], "questions": ["q"]}'):
+        (tmp_path / "lingerie.json").write_text(bad, encoding="utf-8")
+        assert studies.load_study("lingerie") is None, bad
+
+
+@pytest.mark.skipif(not ANSWERS.is_dir(), reason="raw study answers are local-only")
+def test_published_study_tracks_livy_and_lilysilk_alias():
+    s = studies.load_study("lingerie")
+    m = {b["name"]: b["mentions"] for b in s["brands"]}
+    assert m.get("Livy", 0) >= 1 and m.get("Lilysilk") == 3

@@ -329,6 +329,11 @@
    "mentions": 3
   },
   {
+   "name": "Lilysilk",
+   "domain": null,
+   "mentions": 3
+  },
+  {
    "name": "Maison Lejaby",
    "domain": null,
    "mentions": 3
@@ -360,11 +365,6 @@
   },
   {
    "name": "LAKE",
-   "domain": null,
-   "mentions": 2
-  },
-  {
-   "name": "Lilysilk",
    "domain": null,
    "mentions": 2
   },
@@ -416,6 +416,11 @@
   {
    "name": "Lise Charmel",
    "domain": "lisecharmel.com",
+   "mentions": 1
+  },
+  {
+   "name": "Livy",
+   "domain": "li-vy.com",
    "mentions": 1
   },
   {
