@@ -14,7 +14,7 @@
           </div>
 
           <div class="check-row check-impact">
-            <span class="check-label">What you're losing</span>
+            <span class="check-label">Why it matters</span>
             <span>{{ impact_texts.get(r.id, 'This issue makes it harder for AI shoppers to buy from you.') }}</span>
           </div>
 
@@ -51,7 +51,7 @@
               <span class="evidence-item" style="display:block; margin-bottom:0.5rem;">
                 <q style="font-family:var(--mono, monospace); background:rgba(255,255,255,0.05); padding:0.1rem 0.35rem; border-radius:4px;">{{ g.quote }}</q>
                 <span style="display:block; font-size:0.85rem; color:var(--text-muted); margin-top:0.2rem;">
-                  Used in {{ g.count }} of {{ r.evidence.runs }} visits &rarr; agent answered
+                  Used in {{ g.count }} of {{ r.evidence.runs }} runs &rarr; agent answered
                   {% for a in g.answers %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
                   &middot;
                   {% if g.verified %}
@@ -63,7 +63,7 @@
               </span>
               {% endfor %}
               {% if r.evidence.no_quote %}
-              <span style="display:block; font-size:0.85rem; color:var(--text-muted);">In {{ r.evidence.no_quote }} of {{ r.evidence.runs }} visits the agent quoted nothing (usually because it answered "unknown").</span>
+              <span style="display:block; font-size:0.85rem; color:var(--text-muted);">In {{ r.evidence.no_quote }} of {{ r.evidence.runs }} runs the agent quoted nothing (usually because it answered "unknown").</span>
               {% endif %}
             </span>
           </div>

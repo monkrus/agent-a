@@ -263,11 +263,11 @@ def headline(results):
     crits = [r for r in results
              if r.get("severity_if_fail") == "critical" and r.get("verdict") == "FAIL"]
     if crits:
-        return f"{len(crits)} critical issue(s) preventing AI shoppers from buying: " + \
-               "; ".join(r["title"] for r in crits[:2])
+        return f"{len(crits)} critical check(s) failed: " + \
+               "; ".join(f"“{r['title']}”" for r in crits[:2])
     fails = [r for r in results if r.get("verdict") == "FAIL"]
     if fails:
-        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top failing check: {fails[0]['title']}."
+        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top failing check: “{fails[0]['title']}”."
     unknown = [r for r in results if r.get("verdict") == "UNKNOWN"]
     if unknown:
         return "No failures found, but some checks were inconclusive — see full report."

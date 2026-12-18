@@ -320,40 +320,40 @@ SEV_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, None: 4}
 
 # ---- Per-check impact descriptions (paid report) ----------------------------
 IMPACT_TEXTS = {
-    "RDY-001": "No structured product data. AI agents cannot read your price or availability — they skip your product entirely.",
-    "RDY-002": "Your price only appears after JavaScript runs. Most AI agents don't run JavaScript — they see no price and move on to a competitor.",
-    "RDY-003": "Your robots.txt blocks AI crawlers. Every AI shopping assistant that tries to read your page gets turned away.",
-    "RDY-004": "AI agents can't find your return policy. When a customer asks \"what's the return policy?\", the agent says \"unknown\" — that kills purchase confidence.",
-    "RDY-005": "No llms.txt file. AI agents have no guidance on how to interact with your store — they have to guess.",
-    "RDY-006": "AI agents are getting the wrong price or no price at all. Customers using AI assistants to compare prices will never see yours.",
-    "RDY-007": "AI agents cannot determine if your product is in stock. They tell customers \"unknown\" or skip the product entirely.",
-    "RDY-008": "AI agents can't identify your product correctly. They may recommend the wrong item or fail to mention yours at all.",
-    "RDY-009": "AI agents can't find your return policy. When a customer asks \"what's the return policy?\", the agent says \"unknown\" — that kills purchase confidence.",
-    "RDY-010": "AI agents give inconsistent shipping answers. A customer asking \"how much is shipping?\" gets a different answer each time — that's a lost sale.",
+    "RDY-001": "No structured product data. Agents that rely on product data can't read your price or availability from it.",
+    "RDY-002": "Your price only appears after JavaScript runs. Agents and crawlers that don't run JavaScript see no price on this page.",
+    "RDY-003": "Your robots.txt blocks AI crawlers. Assistants that respect robots.txt won't read this page.",
+    "RDY-004": "We couldn't find your return policy. An agent asked \"what's the return policy?\" may answer \"unknown\".",
+    "RDY-005": "No llms.txt file. Agents that look for one get no guidance on your store.",
+    "RDY-006": "Our AI shopper read the wrong price, or no price, in some runs. Shoppers comparing prices through an AI assistant may get the same wrong answer.",
+    "RDY-007": "Our AI shopper could not tell whether your product is in stock in some runs. An assistant may tell a customer \"unknown\".",
+    "RDY-008": "Our AI shopper did not identify your product correctly in some runs. An assistant may name the wrong item or leave yours out.",
+    "RDY-009": "Our AI shopper couldn't find a return window in some runs. An agent asked \"what's the return policy?\" may answer \"unknown\".",
+    "RDY-010": "Our AI shopper gave different shipping answers across runs. A customer asking an assistant \"how much is shipping?\" may get different answers.",
     "RDY-011": "Your llms.txt is missing or incomplete. AI agents get little or no guidance on your store, reducing their ability to help customers buy.",
-    "RDY-012": "Your structured data is missing key fields. AI agents can't fully compare your product with competitors — you lose in side-by-side evaluations.",
-    "RDY-013": "Most of your page content only loads after JavaScript runs. AI agents don't execute JavaScript — they see a nearly blank page and move on to a competitor.",
-    "RDY-014": "AI agents cannot find the \"Add to Cart\" button. If an agent tries to buy for a customer, it fails at the first step.",
-    "RDY-015": "AI agents cannot select a size or color. The purchase attempt fails because no variant is chosen.",
+    "RDY-012": "Your structured data is missing key fields. Agents comparing products have less information about yours.",
+    "RDY-013": "Most of your page content only loads after JavaScript runs. Agents that don't run JavaScript see little of this page.",
+    "RDY-014": "We couldn't find a recognisable \"Add to Cart\" button in the page code. An agent trying to buy for a customer may get stuck here.",
+    "RDY-015": "We couldn't find size or colour options that agents can select. An agent may not be able to choose a variant.",
     "RDY-016": "Hidden text on your page could hijack AI agent behavior — making it recommend a competitor, quote wrong prices, or refuse to purchase.",
     "RDY-017": "Our AI agent tried to add your product to cart and did not succeed. If shopping agents hit the same problem, they can't buy from this page. See the step trace for what happened.",
     "RDY-018": "Our AI agent could not find your product using your site's search. Shopping agents that search your store may miss it too. See the step trace.",
     "RDY-019": "Our AI agent did not reach the checkout page. If shopping agents get stuck at the same point, the sale stops before payment. See the step trace.",
     "RDY-020": "Our AI agent, starting from your homepage, did not reach this product. Agents browsing your store may have the same trouble. See the step trace.",
     "RDY-021": "Our AI agent did not reach a related product from this page. Agents asked for alternatives may not find them here. See the step trace.",
-    "RDY-022": "Your checkout requires an account. AI agents don't have login credentials — they abandon the purchase.",
+    "RDY-022": "Your checkout requires an account. An agent without login details can't complete the purchase.",
     "RDY-023": "No programmatic cart endpoint. Headless AI agents that skip the browser cannot add items to cart.",
-    "RDY-029": "No sitemap.xml found. AI agents cannot discover your full product catalog — they only find pages they stumble upon.",
-    "RDY-030": "Your page takes too long to load. AI agents with short timeouts abandon the request and move on to a faster competitor.",
-    "RDY-031": "Your site actively blocks AI agent requests. Every AI shopping assistant that tries to read your page gets turned away.",
+    "RDY-029": "No sitemap.xml found. Agents that use sitemaps to discover pages won't find your full catalog that way.",
+    "RDY-030": "Your page took a long time to load. Agents with short timeouts may stop before it finishes.",
+    "RDY-031": "Your site blocked our agent-like requests. Assistants sending similar requests may be blocked too.",
     "RDY-032": "No x402 payment signal was found, so agents that pay on their own with the x402 protocol can't pay this way. Other agent checkout paths (for example UCP or Shop Pay) are covered by separate checks.",
-    "RDY-033": "Your page says the product is in stock in one place and out of stock in another. An AI agent seeing this conflict will either skip the product or tell the customer wrong information — both cost you the sale.",
-    "RDY-034": "No MCP server card. As AI agents adopt tool-use protocols, they won't know what your store can do for them.",
-    "RDY-035": "No OAuth discovery. AI agents that need authenticated access to your store cannot connect.",
-    "RDY-036": "AI agents prefer clean text over HTML. Without markdown support, agents spend more tokens parsing your page and extract less accurately.",
+    "RDY-033": "Your page says the product is in stock in one place and out of stock in another. An agent reading both may report the wrong stock status.",
+    "RDY-034": "No MCP server card. Agents that look for one won't learn what your store can do for them.",
+    "RDY-035": "No OAuth discovery. Agents that need authenticated access have no standard way to find how to connect.",
+    "RDY-036": "No markdown version of this page. Agents that ask for markdown get HTML instead, which is harder to read.",
     "RDY-037": "No A2A agent card. Google's agent-to-agent protocol cannot discover your store's capabilities.",
-    "RDY-038": "No authentication documentation. AI agents have no way to know how to authenticate with your store's APIs.",
-    "RDY-039": "Without Link headers, AI agents can't automatically discover your API, search, or product catalog. They have to guess — or give up.",
+    "RDY-038": "No authentication documentation. Agents have no published guide for authenticating with your store's APIs.",
+    "RDY-039": "No Link headers. Agents can't discover your API, search, or product catalog from your headers.",
     "RDY-040": "AI agents can't discover your store's capabilities via DNS. This emerging standard lets agents find you before they even visit your site.",
     "RDY-041": "No structured commerce protocols detected. AI agents that want to interact with your store beyond HTML have no way in.",
     "RDY-048": "AI agents that shop through your store's UCP catalog see different product data than your page shows — they may quote the wrong price or stock status.",
@@ -362,7 +362,7 @@ IMPACT_TEXTS = {
     "RDY-043": "Your cart API has no rate limiting. Malicious bots could manipulate your inventory by adding thousands of items to carts.",
     "RDY-044": "Your checkout has no bot protection. Automated agents could complete fraudulent purchases without any challenge.",
     "RDY-045": "Admin or API paths are publicly accessible. AI agents or attackers could discover sensitive store management endpoints.",
-    "RDY-046": "Your product description is too thin for AI agents. They can't recommend your product because they don't know enough about it.",
+    "RDY-046": "Your product description is short. Assistants have less to go on when describing or recommending this product.",
     "RDY-047": "Some product images lack descriptive alt text. AI agents can't see images — they rely on alt text to understand what your product looks like.",
 }
 
@@ -480,7 +480,7 @@ def _scan_stats() -> dict:
 
 def _paid_scan_n() -> int:
     """Shopper runs per check for paid/agency scans. Marketing copy promises
-    10 AI visits, so this defaults to 10 independently of SCAN_N (free tier)."""
+    10 AI shopper runs, so this defaults to 10 independently of SCAN_N (free tier)."""
     return int(os.environ.get("PAID_SCAN_N", "10"))
 
 
@@ -622,11 +622,11 @@ def _headline(results):
     crits = [r for r in results
              if r.get("severity_if_fail") == "critical" and r.get("verdict") == "FAIL"]
     if crits:
-        return f"{len(crits)} critical issue(s) preventing AI shoppers from buying: " + \
-               "; ".join(r["title"] for r in crits[:2])
+        return f"{len(crits)} critical check(s) failed: " + \
+               "; ".join(f"“{r['title']}”" for r in crits[:2])
     fails = [r for r in results if r.get("verdict") == "FAIL"]
     if fails:
-        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top failing check: {fails[0]['title']}."
+        return f"{len(fails)} issue(s) affecting AI shopping on your store. Top failing check: “{fails[0]['title']}”."
     unknown = [r for r in results if r.get("verdict") == "UNKNOWN"]
     if unknown:
         return "No failures found, but some checks were inconclusive."
@@ -643,7 +643,7 @@ def _load_scan(scan_id):
         return None
     if not os.path.isfile(fpath):
         return None
-    with open(fpath, 'r') as f:
+    with open(fpath, 'r', encoding='utf-8') as f:
         return json.load(f)
 
 
@@ -3350,9 +3350,9 @@ def _seed_worker():
             fails = [r for r in results if r.get("verdict") == "FAIL"]
             critical = [r for r in fails if r.get("severity_if_fail") == "critical"]
             if critical:
-                headline = f"{len(critical)} critical issue(s): {critical[0]['title']}"
+                headline = f"{len(critical)} critical check(s) failed: “{critical[0]['title']}”"
             elif fails:
-                headline = f"{len(fails)} issue(s). Top failing check: {fails[0]['title']}"
+                headline = f"{len(fails)} issue(s). Top failing check: “{fails[0]['title']}”"
             else:
                 headline = "All checks passed."
 

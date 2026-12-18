@@ -2171,6 +2171,21 @@ def _norm(s):
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
+_CONSISTENCY_FILLER = {"shipping", "delivery", "standard", "days", "day"}
+
+
+def _canon_answer(s):
+    """Canonical form for consistency grading only: answers that mean the same
+    thing compare equal ("Free" == "Free shipping" == "$0.00"; "30" == "30 days")."""
+    t = _norm(s)
+    if t in ("", "unknown", "n/a", "none", "not stated"):
+        return t
+    if re.fullmatch(r"0+(\.0+)?", t.replace(" ", "")) or re.fullmatch(r"\$?0+(\.0+)?", str(s).strip()):
+        return "free"
+    words = [w for w in t.split() if w not in _CONSISTENCY_FILLER]
+    return " ".join(words) or t
+
+
 def _norm_num(s):
     m = re.search(r"\d[\d,]*\.?\d*", str(s))
     return float(m.group(0).replace(",", "")) if m else None
@@ -2320,8 +2335,15 @@ def grade_shopper(check, page, answers):
     if not answers:
         return {"verdict": "UNKNOWN", "pass_fraction": None, "n": 0,
                 "detail": "no shopper answers to grade (n=0 or all runs failed)."}
-    counts = Counter(_norm(a) for a in answers)
+    # Count by canonical form; show the most common raw answer within it.
+    counts = Counter()
+    raw = {}
+    for a in answers:
+        key = _canon_answer(a)
+        counts[key] += 1
+        raw.setdefault(key, Counter())[str(a).strip()] += 1
     modal, modal_n = counts.most_common(1)[0]
+    shown = raw[modal].most_common(1)[0][0]
     # A modal answer of "unknown"/empty means the agent extracted nothing —
     # that's not consistency, it's illegibility.
     if modal in ("", "unknown", "n/a", "none"):
@@ -2329,12 +2351,12 @@ def grade_shopper(check, page, answers):
                 "modal_answer": modal,
                 "detail": f"Agent consistently returned '{modal}' — page is illegible to agents, not consistent."}
     frac = modal_n / n if n else None
-    detail = (f"agent agreed with itself {modal_n}/{n} (modal: '{modal}'); "
+    detail = (f"agent agreed with itself {modal_n}/{n} (modal: '{shown}'); "
               f"{len(counts)} distinct answers.")
     if error_count:
         detail += f" ({error_count} runs excluded due to API errors.)"
     return {"verdict": _rate_verdict(frac, check), "pass_fraction": frac, "n": n,
-            "pass_rate": f"{modal_n}/{n}", "modal_answer": modal,
+            "pass_rate": f"{modal_n}/{n}", "modal_answer": shown,
             "detail": detail}
 
 

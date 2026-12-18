@@ -181,7 +181,8 @@ def test_report_shows_verified_quote_and_source():
     html = _render_fail(_fail_result(ev))
     assert "What the agent read on your page" in html
     assert "Sale price $145.00 USD" in html
-    assert "Used in 10 of 10 visits" in html
+    assert "Used in 10 of 10 runs" in html
+    assert " visits" not in html
     assert "visible page text" in html
     assert "not found on the page" not in html
 
