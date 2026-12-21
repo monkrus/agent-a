@@ -114,3 +114,47 @@ def test_second_rescan_shows_existing_result(env):
         s[f"paid_verified_{STUB}"] = True
     r = c.post(f"/rescan/{FINAL}")
     assert r.status_code == 302 and f"/results/{newer}" in r.headers["Location"]
+
+
+# ---- failure wording: no "credit refunded" for single buyers ------------------
+
+def _fetch_fails(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("network down")
+    monkeypatch.setattr(appmod.fetchmod, "fetch", boom)
+
+
+def test_single_buyer_failure_has_no_refund_wording(env, monkeypatch):
+    _write(env, STUB, {"target": "https://shop.example/p"})
+    _fetch_fails(monkeypatch)
+    text = _stream(appmod.app.test_client())
+    assert "refunded" not in text.lower()
+    assert "sergeigodev@gmail.com" in text
+
+
+def test_single_buyer_dead_page_has_no_refund_wording(env, monkeypatch):
+    _write(env, STUB, {"target": "https://shop.example/p"})
+    monkeypatch.setattr(appmod.fetchmod, "fetch", lambda *a, **k: {"html": ""})
+    monkeypatch.setattr(appmod.fetchmod, "is_dead_page", lambda page: "This page returned an error.")
+    text = _stream(appmod.app.test_client())
+    assert "refunded" not in text.lower()
+    assert "sergeigodev@gmail.com" in text
+
+
+def test_agency_failure_still_says_refunded(env, monkeypatch):
+    _write(env, STUB, {"target": "https://shop.example/p", "agency_id": 1})
+    _fetch_fails(monkeypatch)
+    assert "Credit refunded." in _stream(appmod.app.test_client())
+
+
+def test_paid_single_result_mentions_were_you_named(env):
+    _write(env, FINAL, {"target": "https://shop.example/p", "paid": True}, results=[], headline="h")
+    html = appmod.app.test_client().get(f"/results/{FINAL}").get_data(as_text=True)
+    assert "within 3 business days" in html
+
+
+def test_agency_result_has_no_were_you_named_note(env):
+    _write(env, FINAL, {"target": "https://shop.example/p", "paid": True, "agency_id": 1,
+                        "agency_name": "Acme"}, results=[], headline="h")
+    html = appmod.app.test_client().get(f"/results/{FINAL}").get_data(as_text=True)
+    assert "within 3 business days" not in html

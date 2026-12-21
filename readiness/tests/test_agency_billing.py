@@ -247,3 +247,11 @@ class TestPricing:
         assert "$149" in html and "$249" in html
         assert "$399" not in html and "$999" not in html
         assert "$29.80/page" in html and "$24.90/page" in html
+
+
+def test_dashboard_mentions_were_you_named(store):
+    aid = _make_agency(store)
+    client = appmod.app.test_client()
+    with client.session_transaction() as s:
+        s["agency_id"] = aid
+    assert "within 3 business days" in client.get("/agency/dashboard").get_data(as_text=True)

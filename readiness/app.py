@@ -1629,6 +1629,13 @@ def paid_scan_stream(scan_id):
             except Exception:
                 pass
 
+        def _failed_suffix() -> str:
+            # Accounts get their credit back; single buyers paid by card, so
+            # there is no credit to refund: point them at a re-run instead.
+            if _agency_id:
+                return " Credit refunded."
+            return " Email sergeigodev@gmail.com and we'll run it again."
+
         # ---- one paid scan per payment (cost-leak guard) ----
         _stub_meta = (_load_scan(scan_id) or {}).get("meta", {})
         _final_id = _stub_meta.get("final_scan_id")
@@ -1665,13 +1672,13 @@ def paid_scan_stream(scan_id):
         except Exception:
             _refund_credit()
             yield "data: " + json.dumps({"type": "error",
-                                         "message": "Could not fetch the page. Credit refunded. Please contact support."}) + "\n\n"
+                                         "message": "Could not fetch the page." + _failed_suffix()}) + "\n\n"
             return
 
         dead = fetchmod.is_dead_page(page)
         if dead:
             _refund_credit()
-            yield "data: " + json.dumps({"type": "error", "message": dead + " Credit refunded."}) + "\n\n"
+            yield "data: " + json.dumps({"type": "error", "message": dead + _failed_suffix()}) + "\n\n"
             return
 
         pack, version, checks = _load_checks()

@@ -694,6 +694,12 @@
 
 
 
+    {% if not data.meta.agency_id and not agency_name %}
+    <div class="card" style="border-left:4px solid #a78bfa;">
+      <p style="margin:0;">Your "were you named?" check — whether AI assistants name your store when shoppers ask — arrives by email within 3 business days.</p>
+    </div>
+    {% endif %}
+
     <!-- PAID: next steps -->
     <div class="card">
       <h2>What to do next</h2>
