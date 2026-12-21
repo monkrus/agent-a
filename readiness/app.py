@@ -3393,11 +3393,23 @@ def api_seed_leaderboard():
 # AGENCY SYSTEM — auth, credits, dashboard, scanning
 # ===========================================================================
 
+# Visible packs are what the site sells (Dec 2026 pricing). Hidden packs are
+# the old agency prices: not buyable any more, but kept so Stripe sessions
+# created before the change still fulfil via the webhook.
 _CREDIT_PACKS = {
-    "pack_10":  {"credits": 10,  "price_cents": 19900,  "label": "10 scans",  "price_display": "$199"},
-    "pack_25":  {"credits": 25,  "price_cents": 39900,  "label": "25 scans",  "price_display": "$399"},
-    "pack_100": {"credits": 100, "price_cents": 99900,  "label": "100 scans", "price_display": "$999"},
+    "pages_5":  {"credits": 5,   "price_cents": 14900,  "label": "5 pages",   "price_display": "$149", "visible": True},
+    "pages_10": {"credits": 10,  "price_cents": 24900,  "label": "10 pages",  "price_display": "$249", "visible": True},
+    "pack_10":  {"credits": 10,  "price_cents": 19900,  "label": "10 scans",  "price_display": "$199", "visible": False},
+    "pack_25":  {"credits": 25,  "price_cents": 39900,  "label": "25 scans",  "price_display": "$399", "visible": False},
+    "pack_100": {"credits": 100, "price_cents": 99900,  "label": "100 scans", "price_display": "$999", "visible": False},
 }
+
+# One-time full audit of a single product page (no account needed).
+SINGLE_AUDIT = {"price_cents": 4900, "price_display": "$49"}
+
+
+def _visible_packs() -> dict:
+    return {k: p for k, p in _CREDIT_PACKS.items() if p.get("visible")}
 
 
 def _get_agency(agency_id: int) -> dict | None:
@@ -3695,7 +3707,7 @@ def agency_dashboard(agency):
         s["score"] = data.get("readiness_score") if data else None
     error = request.args.get("error")
     return render_template("agency_dashboard.html", agency=agency, scans=scans,
-                           credit_packs=_CREDIT_PACKS, error=error)
+                           credit_packs=_visible_packs(), error=error)
 
 
 @app.route("/agency/scan", methods=["POST"])
@@ -3755,7 +3767,7 @@ def agency_buy_credits(agency):
     """Create a Stripe checkout session for a credit pack."""
     pack_key = request.form.get("pack", "")
     pack = _CREDIT_PACKS.get(pack_key)
-    if not pack:
+    if not pack or not pack.get("visible"):
         abort(400, description="Invalid credit pack.")
     stripe_key = os.environ.get("STRIPE_SECRET_KEY")
     if not stripe_key:
@@ -3771,7 +3783,7 @@ def agency_buy_credits(agency):
             "price_data": {
                 "currency": "usd",
                 "unit_amount": pack["price_cents"],
-                "product_data": {"name": f"Agent-A {pack['label']} credit pack"},
+                "product_data": {"name": f"Agent-A {pack['label']} (full audits)"},
             },
             "quantity": 1,
         }],

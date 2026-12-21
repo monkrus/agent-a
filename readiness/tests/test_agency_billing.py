@@ -198,3 +198,52 @@ def test_paid_scans_default_to_ten_runs(monkeypatch):
     monkeypatch.delenv("PAID_SCAN_N", raising=False)
     monkeypatch.setenv("SCAN_N", "5")
     assert appmod._paid_scan_n() == 10
+
+
+class TestPricing:
+    def test_visible_packs_are_the_new_prices(self):
+        vp = appmod._visible_packs()
+        assert list(vp) == ["pages_5", "pages_10"]
+        assert (vp["pages_5"]["credits"], vp["pages_5"]["price_cents"]) == (5, 14900)
+        assert (vp["pages_10"]["credits"], vp["pages_10"]["price_cents"]) == (10, 24900)
+        assert appmod.SINGLE_AUDIT["price_cents"] == 4900
+
+    def test_hidden_pack_cannot_be_bought(self, store, monkeypatch):
+        monkeypatch.setenv("DEV_MODE", "true")
+        monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+        aid = _make_agency(store)
+        client = appmod.app.test_client()
+        with client.session_transaction() as s:
+            s["agency_id"] = aid
+        r = client.post("/agency/buy", data={"pack": "pack_25"})
+        assert r.status_code == 400
+        assert _credits(store, aid) == 0
+
+    def test_visible_pack_can_be_bought_in_dev_mode(self, store, monkeypatch):
+        monkeypatch.setenv("DEV_MODE", "true")
+        monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+        aid = _make_agency(store)
+        client = appmod.app.test_client()
+        with client.session_transaction() as s:
+            s["agency_id"] = aid
+        client.post("/agency/buy", data={"pack": "pages_5"})
+        assert _credits(store, aid) == 5
+
+    def test_old_pack_webhook_still_fulfils(self, store, monkeypatch):
+        monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", WHSEC)
+        monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+        aid = _make_agency(store)
+        payload = _event(aid, pack="pack_100", session_id="cs_old")
+        appmod.app.test_client().post("/stripe/webhook", data=payload,
+                                      headers={"Stripe-Signature": _signed(payload)})
+        assert _credits(store, aid) == 100
+
+    def test_dashboard_shows_only_visible_packs(self, store):
+        aid = _make_agency(store)
+        client = appmod.app.test_client()
+        with client.session_transaction() as s:
+            s["agency_id"] = aid
+        html = client.get("/agency/dashboard").get_data(as_text=True)
+        assert "$149" in html and "$249" in html
+        assert "$399" not in html and "$999" not in html
+        assert "$29.80/page" in html and "$24.90/page" in html

@@ -140,8 +140,8 @@
         {% for key, pack in credit_packs.items() %}
         <div class="pack-card">
           <div class="pack-price">{{ pack.price_display }}</div>
-          <div class="pack-credits">{{ pack.credits }} scans</div>
-          <div class="pack-per">${{ (pack.price_cents / pack.credits / 100) | round(0) | int }}/scan</div>
+          <div class="pack-credits">{{ pack.credits }} full audits</div>
+          <div class="pack-per">${{ "%.2f" | format(pack.price_cents / pack.credits / 100) }}/page</div>
           <form action="{{ url_for('agency_buy_credits') }}" method="post" style="display:inline;">
             <input type="hidden" name="pack" value="{{ key }}">
             <button type="submit" class="pack-btn">Buy</button>
