@@ -1281,6 +1281,7 @@ def results(scan_id):
                                          or _single_purchase_for(scan_id)
                                          else _single_unavailable_reason()),
                            single_price=SINGLE_AUDIT["price_display"],
+                           paid_here=bool(session.get(f"paid_verified_{scan_id}")),
                            packs=_visible_packs())
 
 
@@ -2535,8 +2536,8 @@ th{background:#f5f5f5}.n{text-align:right}</style>
 {% for o in singles %}<tr><td>{{ o.paid }}</td><td>{{ o.buyer_email or "?" }}</td><td>{{ o.target }}</td>
 <td class="n">${{ "%.2f"|format(o.amount_cents / 100) }}</td><td>
 {% if o.final_scan_id %}done: <a href="/results/{{ o.final_scan_id }}">/results/{{ o.final_scan_id }}</a>
-{% else %}{% if o.runs %}attempted {{ o.runs }}x, not finished. {% else %}not started. {% endif %}
-<form method="post" action="/admin/orders/{{ o.scan_id }}/start" style="display:inline">
+{% else %}{% if o.runs %}attempted {{ o.runs }}x, not finished (may still be running). {% else %}not started. {% endif %}
+<form method="post" action="/admin/orders/{{ o.scan_id }}/start" style="display:inline"{% if o.runs %} onsubmit="return confirm('An attempt was made. If it is still running, starting again pays for a second run. Start anyway?')"{% endif %}>
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Start audit</button></form>{% endif %}
 </td></tr>{% else %}<tr><td colspan="5">No single orders yet.</td></tr>{% endfor %}</table>
 <h2>Page packs</h2>
@@ -2596,6 +2597,14 @@ def admin_start_order(scan_id):
         abort(404)
     if not _csrf_ok():
         abort(400)
+    # An owner start is a deliberate re-run: reset the retry cap so a buyer
+    # whose earlier attempts failed can still get their audit.
+    conn = _sqlite3.connect(str(_STORE_PATH), timeout=10)
+    try:
+        conn.execute("UPDATE paid_runs SET runs = 0 WHERE scan_id = ?", (scan_id,))
+        conn.commit()
+    finally:
+        conn.close()
     session[f"paid_verified_{scan_id}"] = True
     return redirect(url_for("processing", scan_id=scan_id))
 
@@ -3904,8 +3913,9 @@ def agency_scan(agency):
     domain = urlparse(url).hostname or url
     # Save minimal scan stub so processing page can show the target
     stub = {"scan_id": scan_id, "meta": {"target": url, "timestamp": now.isoformat(),
-            "domain": domain, "agency_id": agency["id"],
-            "agency_name": agency["name"]}}
+            "domain": domain, "agency_id": agency["id"]}}
+    # No agency_name: white-label is off while accounts are for store owners
+    # (a store owner's report must not read "Report by <their name>").
     (SCANS_DIR / f"{scan_id}.json").write_text(json.dumps(stub, indent=2))
     # Record in agency_scans
     _record_agency_scan(agency["id"], scan_id, domain, url)

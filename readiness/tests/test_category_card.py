@@ -104,4 +104,5 @@ def test_paywall_example_link_is_not_an_audit_feature(client, tmp_path):
     paywall = html[i:i + 6000]
     j = paywall.index("See pricing")
     assert "/example/competitor-check" not in paywall[:j]          # not inside "What you get"
-    assert "not part of the audit" in paywall[j:].lower()
+    assert "not part of the audit" not in paywall.lower()   # the paid audit now includes it
+    assert "/example/competitor-check" in paywall[j:]

@@ -289,3 +289,59 @@ def test_paywall_after_purchase_has_no_buy_button(env):
     pw = _paywall(env)
     assert "/checkout/" not in pw
     assert "already bought" in pw
+
+
+# ---- final review fixes ---------------------------------------------------------
+
+def test_bought_paywall_links_payer_to_report(env):
+    appmod._record_single_purchase(SID, "cs_1", "b@x.y", 4900)
+    _write(env, SID, {"target": "https://shop.example/p", "tier": "free"},
+           results=[], headline="h", readiness_score=50)
+    c = appmod.app.test_client()
+    with c.session_transaction() as s:
+        s[f"paid_verified_{SID}"] = True
+    html = c.get(f"/results/{SID}").get_data(as_text=True)
+    pw = html[html.index('id="paywall"'):]
+    assert f'href="/processing/{SID}"' in pw
+    assert "run a new free scan" not in pw.lower()
+
+
+def test_bought_paywall_without_cookie_points_to_email(env):
+    appmod._record_single_purchase(SID, "cs_1", "b@x.y", 4900)
+    pw = _paywall(env)
+    assert "sergeigodev@gmail.com" in pw
+    assert "/processing/" not in pw
+    assert "run a new free scan" not in pw.lower()
+
+
+def test_admin_start_resets_exhausted_run_count(env, monkeypatch):
+    appmod._record_single_purchase(SID, "cs_1", "b@x.y", 4900)
+    for _ in range(appmod.MAX_PAID_RUNS):
+        appmod._claim_paid_run(SID)
+    c = _admin(appmod.app.test_client(), monkeypatch)
+    c.post(f"/admin/orders/{SID}/start", data={"csrf_token": "test-csrf"})
+    claimed, runs = appmod._claim_paid_run(SID)
+    assert claimed and runs == 1
+
+
+def test_admin_start_asks_before_restarting_attempted_order(env, monkeypatch):
+    appmod._record_single_purchase(SID, "cs_1", "b@x.y", 4900)
+    appmod._claim_paid_run(SID)
+    html = _admin(appmod.app.test_client(), monkeypatch).get("/admin/orders").get_data(as_text=True)
+    assert "may still be running" in html and "confirm(" in html
+
+
+def test_account_scan_is_not_white_labelled(env):
+    conn = sqlite3.connect(str(env / "store.db"))
+    conn.execute("INSERT INTO agencies (name, email, password_hash, api_key, credits, created_at) "
+                 "VALUES ('Jane Smith', 'j@x.y', 'h', 'k', 3, 0)")
+    conn.commit()
+    conn.close()
+    c = appmod.app.test_client()
+    with c.session_transaction() as s:
+        s["agency_id"] = 1
+    c.post("/agency/scan", data={"url": "https://shop.example/products/x"})
+    stubs = [json.loads(p.read_text()) for p in env.glob("*.json") if p.stem != SID]
+    assert len(stubs) == 1
+    assert stubs[0]["meta"].get("agency_id") == 1
+    assert "agency_name" not in stubs[0]["meta"]

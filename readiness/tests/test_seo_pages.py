@@ -426,3 +426,8 @@ def test_front_page_pricing_coming_soon_without_stripe(client, monkeypatch):
 
 def test_front_page_links_study(client):
     assert 'href="/blog/ai-lingerie-recommendations"' in _html(client, "/")
+
+
+def test_hero_makes_no_all_assistants_claim(client):
+    html = _html(client, "/")
+    assert "AI assistants answer" not in html

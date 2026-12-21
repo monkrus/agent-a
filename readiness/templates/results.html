@@ -679,12 +679,16 @@
         <button type="submit" class="btn-pay">Full audit of this page — {{ single_price }}</button>
       </form>
       {% elif single_state == "bought" %}
-      <p style="font-size:0.9rem; color:var(--text-muted); margin:0.5rem 0;">A full audit was already bought for this scan. To audit again, run a new free scan.</p>
+      {% if paid_here %}
+      <a href="{{ url_for('processing', scan_id=data.scan_id) }}" class="btn-pay" style="display:inline-block;text-decoration:none;text-align:center;">Open your full audit</a>
+      {% else %}
+      <p style="font-size:0.9rem; color:var(--text-muted); margin:0.5rem 0;">A full audit was already bought for this page. If you bought it, your report link is on its way. Questions: sergeigodev@gmail.com.</p>
+      {% endif %}
       {% else %}
       <button type="button" class="btn-pay" disabled style="opacity:0.6;cursor:not-allowed;">{{ "Coming soon" if single_state == "coming_soon" else "Temporarily unavailable" }}</button>
       {% endif %}
       <p style="font-size:0.85rem; color:var(--text-muted); margin:0.5rem 0 0;">Includes one "were you named?" check by email within 3 business days. Need more pages? <a href="{{ url_for('index') }}#pricing" style="color:var(--accent);">{% for key, p in packs.items() %}{{ p.label }} {{ p.price_display }}{% if not loop.last %} · {% endif %}{% endfor %}</a> — <a href="{{ url_for('index') }}#pricing" style="color:var(--accent);">See pricing</a></p>
-      <p style="font-size:0.85rem; color:var(--text-muted); margin:0.75rem 0 0;">Separate check, not part of the audit: is AI recommending your brand? <a href="{{ url_for('example_competitor_check') }}" style="color:#a78bfa;">See a real example</a>.</p>
+      <p style="font-size:0.85rem; color:var(--text-muted); margin:0.75rem 0 0;">What the "were you named?" check looks like: <a href="{{ url_for('example_competitor_check') }}" style="color:#a78bfa;">see a real example</a>.</p>
     </div>
     {% else %}
     <!-- PAID: email confirmation -->
