@@ -181,3 +181,75 @@ def test_webhook_ignores_unpaid_single(env):
 def test_webhook_ignores_unknown_scan(env):
     _post_webhook(appmod.app.test_client(), _single_event(scan_id="cccccccccccc"))
     assert _rows(env) == []
+
+
+# ---- admin orders page -------------------------------------------------------
+
+def _admin(client, monkeypatch, token="admin-tok"):
+    monkeypatch.setenv("ADMIN_TOKEN", token)
+    with client.session_transaction() as s:
+        s["admin_token_hash"] = hashlib.sha256(token.encode()).hexdigest()
+        s["csrf_token"] = "test-csrf"
+    return client
+
+
+def test_orders_page_hidden_without_admin(env, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", "admin-tok")
+    c = appmod.app.test_client()
+    assert c.get("/admin/orders").status_code == 404
+    assert c.post(f"/admin/orders/{SID}/start", data={"csrf_token": "x"}).status_code == 404
+
+
+def test_orders_page_hidden_when_token_unset(env, monkeypatch):
+    monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+    assert appmod.app.test_client().get("/admin/orders").status_code == 404
+
+
+def test_orders_page_lists_single_order(env, monkeypatch):
+    appmod._record_single_purchase(SID, "cs_1", "buyer@shop.example", 4900)
+    c = _admin(appmod.app.test_client(), monkeypatch)
+    r = c.get("/admin/orders")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert r.headers["Cache-Control"] == "no-store"
+    assert "buyer@shop.example" in html and "https://shop.example/p" in html
+    assert f'action="/admin/orders/{SID}/start"' in html
+
+
+def test_orders_page_links_fulfilled_order(env, monkeypatch):
+    _write(env, SID, {"target": "https://shop.example/p", "final_scan_id": FINAL})
+    _write(env, FINAL, {"target": "https://shop.example/p", "paid": True})
+    appmod._record_single_purchase(SID, "cs_1", "buyer@shop.example", 4900)
+    html = _admin(appmod.app.test_client(), monkeypatch).get("/admin/orders").get_data(as_text=True)
+    assert f'href="/results/{FINAL}"' in html
+    assert f'action="/admin/orders/{SID}/start"' not in html
+
+
+def test_orders_page_lists_pack_purchase(env, monkeypatch):
+    conn = sqlite3.connect(str(env / "store.db"))
+    conn.execute("INSERT INTO agencies (name, email, password_hash, api_key, credits, created_at) "
+                 "VALUES ('A', 'owner@store.example', 'h', 'k', 0, 0)")
+    conn.commit()
+    conn.close()
+    appmod._fulfill_credit_purchase(1, "pages_5", "cs_pack")
+    html = _admin(appmod.app.test_client(), monkeypatch).get("/admin/orders").get_data(as_text=True)
+    assert "owner@store.example" in html and "5 pages" in html
+
+
+def test_start_unknown_order_404(env, monkeypatch):
+    c = _admin(appmod.app.test_client(), monkeypatch)
+    assert c.post(f"/admin/orders/{SID}/start", data={"csrf_token": "test-csrf"}).status_code == 404
+
+
+def test_start_requires_csrf(env, monkeypatch):
+    appmod._record_single_purchase(SID, "cs_1", "buyer@shop.example", 4900)
+    c = _admin(appmod.app.test_client(), monkeypatch)
+    assert c.post(f"/admin/orders/{SID}/start", data={"csrf_token": "wrong"}).status_code == 400
+
+
+def test_start_order_unlocks_processing_for_admin(env, monkeypatch):
+    appmod._record_single_purchase(SID, "cs_1", "buyer@shop.example", 4900)
+    c = _admin(appmod.app.test_client(), monkeypatch)
+    r = c.post(f"/admin/orders/{SID}/start", data={"csrf_token": "test-csrf"})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/processing/{SID}")
+    assert c.get(f"/processing/{SID}").status_code == 200

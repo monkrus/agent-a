@@ -2349,6 +2349,7 @@ _ADMIN_STATS_TEMPLATE = """<!doctype html><meta charset="utf-8">
 table{border-collapse:collapse;margin:.5rem 0 1.5rem}td,th{border:1px solid #ddd;padding:4px 10px;text-align:left}
 th{background:#f5f5f5}.n{text-align:right}</style>
 <h1>Agent-A stats</h1>
+<p><a href="/admin/orders">Orders</a></p>
 <p>Last {{ s.days }} days (since {{ s.since }}, UTC). Bots excluded. A visitor is counted once per day.</p>
 <h2>Funnel</h2>
 <table>
@@ -2491,6 +2492,94 @@ def delete_presentation(pid):
     return jsonify(deleted=pid)
 
 
+def _admin_ok() -> bool:
+    """True if this browser holds the admin session (set by /admin/stats?token=)."""
+    import hmac
+    expected = os.environ.get("ADMIN_TOKEN", "")
+    if not expected:
+        return False
+    have = session.get("admin_token_hash", "")
+    return hmac.compare_digest(have.encode(),
+                               hashlib.sha256(expected.encode()).hexdigest().encode())
+
+
+_ADMIN_ORDERS_TEMPLATE = """<!doctype html><meta charset="utf-8">
+<meta name="robots" content="noindex"><title>Agent-A orders</title>
+<style>body{font:14px system-ui;margin:2rem;max-width:1000px;color:#111}
+table{border-collapse:collapse;margin:.5rem 0 1.5rem}td,th{border:1px solid #ddd;padding:4px 10px;text-align:left}
+th{background:#f5f5f5}.n{text-align:right}</style>
+<h1>Agent-A orders</h1>
+<p><a href="/admin/stats">Stats</a>. Each paid order also gets one "were you named?" check, emailed by hand within 3 business days.</p>
+<h2>Single audits ($49)</h2>
+<table><tr><th>Paid (UTC)</th><th>Buyer</th><th>Page</th><th>Amount</th><th>Status</th></tr>
+{% for o in singles %}<tr><td>{{ o.paid }}</td><td>{{ o.buyer_email or "?" }}</td><td>{{ o.target }}</td>
+<td class="n">${{ "%.2f"|format(o.amount_cents / 100) }}</td><td>
+{% if o.final_scan_id %}done: <a href="/results/{{ o.final_scan_id }}">/results/{{ o.final_scan_id }}</a>
+{% else %}{% if o.runs %}attempted {{ o.runs }}x, not finished. {% else %}not started. {% endif %}
+<form method="post" action="/admin/orders/{{ o.scan_id }}/start" style="display:inline">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Start audit</button></form>{% endif %}
+</td></tr>{% else %}<tr><td colspan="5">No single orders yet.</td></tr>{% endfor %}</table>
+<h2>Page packs</h2>
+<table><tr><th>Paid (UTC)</th><th>Account</th><th>Pack</th><th>Amount</th></tr>
+{% for p in packs %}<tr><td>{{ p.paid }}</td><td>{{ p.email or "(deleted account)" }}</td><td>{{ p.label }}</td>
+<td class="n">${{ "%.2f"|format(p.amount_cents / 100) }}</td></tr>
+{% else %}<tr><td colspan="4">No pack purchases yet.</td></tr>{% endfor %}</table>
+"""
+
+
+def _admin_orders() -> tuple[list[dict], list[dict]]:
+    def ts(t):
+        return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
+    try:
+        srows = conn.execute(
+            "SELECT s.scan_id, s.buyer_email, s.amount_cents, s.paid_at, r.runs "
+            "FROM single_purchases s LEFT JOIN paid_runs r ON r.scan_id = s.scan_id "
+            "ORDER BY s.paid_at DESC LIMIT 50").fetchall()
+        prows = conn.execute(
+            "SELECT a.email, p.pack, p.amount_cents, p.created_at "
+            "FROM agency_purchases p LEFT JOIN agencies a ON a.id = p.agency_id "
+            "ORDER BY p.created_at DESC LIMIT 50").fetchall()
+    finally:
+        conn.close()
+    singles = []
+    for scan_id, email, cents, paid_at, runs in srows:
+        meta = (_load_scan(scan_id) or {}).get("meta", {})
+        final = meta.get("final_scan_id")
+        singles.append({"scan_id": scan_id, "buyer_email": email, "amount_cents": cents,
+                        "paid": ts(paid_at), "runs": runs or 0,
+                        "target": meta.get("target", "(scan file missing)"),
+                        "final_scan_id": final if final and _load_scan(final) else None})
+    packs = [{"email": email, "label": _CREDIT_PACKS.get(pack, {}).get("label", pack),
+              "amount_cents": cents, "paid": ts(created)}
+             for email, pack, cents, created in prows]
+    return singles, packs
+
+
+@app.route("/admin/orders")
+def admin_orders():
+    """Paid orders. Lets the owner start a single audit whose buyer closed
+    the tab after paying, then send them the result link."""
+    if not _admin_ok():
+        abort(404)
+    singles, packs = _admin_orders()
+    resp = app.make_response(render_template_string(_ADMIN_ORDERS_TEMPLATE,
+                                                    singles=singles, packs=packs))
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
+
+
+@app.route("/admin/orders/<scan_id>/start", methods=["POST"])
+def admin_start_order(scan_id):
+    if not _admin_ok() or not _single_purchase_for(scan_id) or not _load_scan(scan_id):
+        abort(404)
+    if not _csrf_ok():
+        abort(400)
+    session[f"paid_verified_{scan_id}"] = True
+    return redirect(url_for("processing", scan_id=scan_id))
+
+
 @app.route("/admin/stats")
 def admin_stats():
     """Private stats page. Requires ADMIN_TOKEN; 404s when unset or wrong so
@@ -2507,9 +2596,7 @@ def admin_stats():
         # stops appearing in history and access logs after the first hit.
         session["admin_token_hash"] = hashlib.sha256(expected.encode()).hexdigest()
         return redirect(url_for("admin_stats"))
-    have = session.get("admin_token_hash", "")
-    if not hmac.compare_digest(have.encode(),
-                               hashlib.sha256(expected.encode()).hexdigest().encode()):
+    if not _admin_ok():
         abort(404)
     resp = app.make_response(render_template_string(_ADMIN_STATS_TEMPLATE,
                                                     s=_analytics_summary()))
