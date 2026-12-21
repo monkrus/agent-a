@@ -33,7 +33,10 @@ to the owner):
 - **"No agency wording"** covers visible text on store-owner pages only.
   `/agency/...` URLs and the white-label code paths stay.
 
-**Open decision: pricing.** Proposal shown to the owner:
+**Pricing: DECIDED 2026-12-20 by the owner — Free + $49 + packs** (the table
+below). The 25- and 100-scan packs are hidden but kept in code.
+
+Proposal shown to the owner (accepted as-is):
 
 | Option | Price | Includes |
 |---|---|---|
@@ -75,7 +78,8 @@ lingerie follow-ups, the study post, and paid checks measured over 4 weeks.
   - **Single paid scan, $49:** the full audit of one product page, plus the
     "were you named by AI?" result. That result is produced by hand for now
     with the study script and sent by email (not automated yet).
-  - **Bulk:** the existing credit packs ($199/10, $399/25, $999/100).
+  - **Bulk:** 5 pages $149, 10 pages $249 (decided 2026-12-20; replaces
+    the old $199/10, $399/25, $999/100 packs on the page).
 - Agencies are disabled for now. The existing account system becomes plain
   **accounts** for bulk buyers (option 1). Agency marketing and wording are
   hidden. Code paths are kept so agencies can be switched back on later.
@@ -103,9 +107,10 @@ lingerie follow-ups, the study post, and paid checks measured over 4 weeks.
 
 ## Constraints
 
-- Payments go through Stripe. The owner creates a $49 one-time Price and sets
-  `STRIPE_PRICE_ID` on Railway. Without it, the single option says
-  "coming soon" and is not clickable, never a broken checkout.
+- Payments go through Stripe with inline `price_data` (no Stripe Price
+  needed; `STRIPE_PRICE_ID` becomes unused). Without `STRIPE_SECRET_KEY`,
+  the paid options say "coming soon" and are not clickable, never a broken
+  checkout.
 - Railway blocks outbound SMTP, so the app can't send email. Stripe receipts
   and Stripe's payment notifications to the owner are the only automatic
   emails. The "were you named" result is emailed by the owner by hand.
@@ -128,8 +133,8 @@ lingerie follow-ups, the study post, and paid checks measured over 4 weeks.
 1. **Front page (`index.html`).**
    - Hero: the headline, one supporting line, and the URL box with
      **Free scan**.
-   - Directly below: three option cards (Free / Single $49 / Bulk from
-     $199).
+   - Directly below: option cards (Free / Single $49 / 5 pages $149 /
+     10 pages $249).
    - Then the existing proof sections, trimmed and reordered:
      - what the scan checks;
      - who AI recommends (the lingerie study, linked);
@@ -158,7 +163,7 @@ lingerie follow-ups, the study post, and paid checks measured over 4 weeks.
    - White-label behaviour stays in code. The dashboard no longer advertises
      it.
    - The agency-campaign pages, sitemap entry and JSON-LD offers are updated
-     to "Single audit $49" and the three packs.
+     to "Single audit $49", 5 pages $149 and 10 pages $249.
 4. **Copy rules.** No agency wording on any page a store owner sees. The
    retired-claims test is extended with "For agencies" and "agency account".
 
