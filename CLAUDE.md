@@ -106,7 +106,7 @@ Every check maps to one category of agent readiness (44 checks total: 34 static 
 - `PAID_SCAN_N` — shopper runs per check for paid/agency scans (default: 10 — marketing copy promises 10 visits)
 - `SIGNUP_CREDITS` — free credits on agency signup (default: 1; one grant per IP per 24h)
 - `STRIPE_WEBHOOK_SECRET` — signing secret for `/stripe/webhook`, which grants agency credits independently of the success redirect
-- `STRIPE_SECRET_KEY` / `STRIPE_PRICE_ID` — for paid report checkout
+- `STRIPE_SECRET_KEY` — for all checkouts (single $49 audit and page packs use inline `price_data`; `STRIPE_PRICE_ID` is unused since Dec 2026)
 - `DEV_MODE` — set to `true` to enable demo unlock without Stripe (never in production)
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` — for emailing reports after purchase
 - `FROM_EMAIL` — sender address (defaults to SMTP_USER)
@@ -142,14 +142,15 @@ Every check maps to one category of agent readiness (44 checks total: 34 static 
    Stripe and email require `.env` secrets and a running web app.
 
 3. **Paid reports are durable; the pay-to-start step is cookie-only.** A paid
-   or agency audit is written as its own scan file with `meta.paid: true`, and
-   `results()` reads that, so the report survives a lost cookie. Only the step
-   between `/payment-success` and the paid stream starting depends on
-   `session[f"paid_verified_{scan_id}"]`. That matters only for the single
-   report purchase (`/checkout/<scan_id>`), which nothing on the site links to
-   yet. Agencies start scans through their login. If the single purchase is
-   re-enabled, persist the verified payment server-side (webhook +
-   `metadata.scan_id`) before relying on it.
+   or account audit is written as its own scan file with `meta.paid: true`, and
+   `results()` reads that, so the report survives a lost cookie. The single
+   $49 purchase (`/checkout/<scan_id>`) is recorded server-side in
+   `single_purchases` by both `/payment-success` and `/stripe/webhook`
+   (`metadata.kind == "single"`), but only the buyer's cookie
+   (`session[f"paid_verified_{scan_id}"]`) starts the run. If the buyer
+   closed the tab, the owner starts it from `/admin/orders` and sends the
+   link. Free-scan links are public, so recording a payment must never let
+   a link alone start a paid run.
 
 4. **Scan storage is ephemeral on Render/Railway free tier.** `.scans/` lives
    on the container's filesystem. A redeploy or instance spin-down loses all

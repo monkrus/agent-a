@@ -1,0 +1,183 @@
+"""Single $49 audit: inline-price checkout, server-side order record, webhook,
+admin orders page, paywall states."""
+import hashlib
+import hmac
+import json
+import pathlib
+import sqlite3
+import sys
+import time
+from unittest.mock import patch
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import app as appmod  # noqa: E402
+
+SID = "aaaaaaaaaaaa"
+FINAL = "bbbbbbbbbbbb"
+WHSEC = "whsec_test_secret"
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(appmod, "SCANS_DIR", tmp_path)
+    monkeypatch.setattr(appmod, "_STORE_PATH", tmp_path / "store.db")
+    appmod._init_store()
+    appmod.app.config["TESTING"] = True
+    monkeypatch.setattr(appmod, "_browser_available", lambda: True)
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", WHSEC)
+    monkeypatch.delenv("DEV_MODE", raising=False)
+
+    def fetch_must_not_run(*a, **k):
+        raise AssertionError("a paid scan started when it should not")
+    monkeypatch.setattr(appmod.fetchmod, "fetch", fetch_must_not_run)
+    _write(tmp_path, SID, {"target": "https://shop.example/p"})
+    return tmp_path
+
+
+def _write(d, scan_id, meta, **extra):
+    (d / f"{scan_id}.json").write_text(json.dumps({"scan_id": scan_id, "meta": meta, **extra}))
+
+
+def _rows(env):
+    conn = sqlite3.connect(str(env / "store.db"))
+    try:
+        return conn.execute("SELECT scan_id, stripe_session_id, buyer_email, amount_cents "
+                            "FROM single_purchases").fetchall()
+    finally:
+        conn.close()
+
+
+def _signed(payload: str) -> str:
+    t = int(time.time())
+    sig = hmac.new(WHSEC.encode(), f"{t}.{payload}".encode(), hashlib.sha256).hexdigest()
+    return f"t={t},v1={sig}"
+
+
+def _single_event(scan_id=SID, cs_id="cs_single_1", status="paid"):
+    return json.dumps({
+        "id": "evt_1", "object": "event", "type": "checkout.session.completed",
+        "data": {"object": {"id": cs_id, "object": "checkout.session",
+                            "payment_status": status, "amount_total": 4900,
+                            "customer_details": {"email": "buyer@shop.example"},
+                            "metadata": {"scan_id": scan_id, "kind": "single"}}},
+    })
+
+
+def _post_webhook(client, payload):
+    return client.post("/stripe/webhook", data=payload,
+                       headers={"Stripe-Signature": _signed(payload)})
+
+
+class _Meta(dict):
+    def to_dict(self):
+        return dict(self)
+
+
+class _Details:
+    email = "buyer@shop.example"
+
+
+class _CS:
+    def __init__(self, scan_id=SID, status="paid"):
+        self.payment_status = status
+        self.metadata = _Meta(scan_id=scan_id, kind="single")
+        self.customer_details = _Details()
+        self.amount_total = 4900
+
+
+class _Created:
+    url = "https://checkout.stripe.example/pay"
+
+
+# ---- checkout ----------------------------------------------------------------
+
+def test_checkout_uses_inline_price(env):
+    with patch("stripe.checkout.Session.create", return_value=_Created()) as create:
+        r = appmod.app.test_client().post(f"/checkout/{SID}")
+    assert r.status_code == 303
+    kwargs = create.call_args.kwargs
+    item = kwargs["line_items"][0]
+    assert "price" not in item
+    assert item["price_data"]["unit_amount"] == 4900
+    assert item["price_data"]["currency"] == "usd"
+    assert kwargs["metadata"] == {"scan_id": SID, "kind": "single"}
+
+
+def test_checkout_refused_when_already_fulfilled(env):
+    _write(env, SID, {"target": "https://shop.example/p", "final_scan_id": FINAL})
+    _write(env, FINAL, {"target": "https://shop.example/p", "paid": True})
+    with patch("stripe.checkout.Session.create", return_value=_Created()) as create:
+        r = appmod.app.test_client().post(f"/checkout/{SID}")
+    assert r.status_code == 409
+    assert FINAL not in r.get_data(as_text=True)
+    assert FINAL not in (r.headers.get("Location") or "")
+    create.assert_not_called()
+
+
+def test_checkout_refused_when_order_exists(env):
+    appmod._record_single_purchase(SID, "cs_prev", "x@y.z", 4900)
+    with patch("stripe.checkout.Session.create", return_value=_Created()) as create:
+        r = appmod.app.test_client().post(f"/checkout/{SID}")
+    assert r.status_code == 409
+    create.assert_not_called()
+
+
+def test_checkout_503_when_stripe_unset(env, monkeypatch):
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    r = appmod.app.test_client().post(f"/checkout/{SID}")
+    assert r.status_code == 503
+
+
+def test_checkout_503_when_browser_down(env, monkeypatch):
+    monkeypatch.setattr(appmod, "_browser_available", lambda: False)
+    r = appmod.app.test_client().post(f"/checkout/{SID}")
+    assert r.status_code == 503
+
+
+def test_unavailable_reason_states(env, monkeypatch):
+    assert appmod._single_unavailable_reason() is None
+    monkeypatch.setattr(appmod, "_browser_available", lambda: False)
+    assert appmod._single_unavailable_reason() == "unavailable"
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    assert appmod._single_unavailable_reason() == "coming_soon"
+
+
+# ---- recording the order -----------------------------------------------------
+
+def test_redirect_then_webhook_one_row(env):
+    client = appmod.app.test_client()
+    with patch("stripe.checkout.Session.retrieve", return_value=_CS()):
+        r = client.get(f"/payment-success/{SID}?session_id=cs_single_1")
+    assert r.status_code == 302 and f"/processing/{SID}" in r.headers["Location"]
+    _post_webhook(client, _single_event())
+    assert _rows(env) == [(SID, "cs_single_1", "buyer@shop.example", 4900)]
+
+
+def test_webhook_then_redirect_one_row(env):
+    client = appmod.app.test_client()
+    assert _post_webhook(client, _single_event()).status_code == 200
+    with patch("stripe.checkout.Session.retrieve", return_value=_CS()):
+        client.get(f"/payment-success/{SID}?session_id=cs_single_1")
+    assert len(_rows(env)) == 1
+    assert client.get(f"/processing/{SID}").status_code == 200
+
+
+def test_webhook_alone_records_but_does_not_unlock(env):
+    _post_webhook(appmod.app.test_client(), _single_event())
+    assert len(_rows(env)) == 1
+    stranger = appmod.app.test_client()
+    assert stranger.get(f"/processing/{SID}").status_code == 403
+    assert stranger.get(f"/paid-scan-stream/{SID}").status_code == 403
+
+
+def test_webhook_ignores_unpaid_single(env):
+    _post_webhook(appmod.app.test_client(), _single_event(status="unpaid"))
+    assert _rows(env) == []
+
+
+def test_webhook_ignores_unknown_scan(env):
+    _post_webhook(appmod.app.test_client(), _single_event(scan_id="cccccccccccc"))
+    assert _rows(env) == []

@@ -17,7 +17,6 @@ Env vars:
   SHOPPER          mock | anthropic  (default: mock)
   ANTHROPIC_API_KEY  required if SHOPPER=anthropic
   STRIPE_SECRET_KEY  required for paid checkout
-  STRIPE_PRICE_ID    the Stripe Price object for a single report
   FLASK_SECRET_KEY   session signing (defaults to random per-restart in dev)
   SCAN_N             shopper runs per check (default: 5 for web, 10 for CLI)
   SMTP_HOST          SMTP server (default: smtp.gmail.com)
@@ -231,6 +230,16 @@ def _init_store():
     except _sqlite3.IntegrityError:
         _logger.error("agency_purchases has duplicate stripe_session_id rows; "
                       "unique index not created — dedupe relies on fulfill check")
+    # Single $49 audits. One row per Stripe session (the success redirect and
+    # the webhook may both record it). Recording never starts a run: the
+    # buyer's cookie does, or the owner via /admin/orders.
+    conn.execute("""CREATE TABLE IF NOT EXISTS single_purchases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        scan_id TEXT NOT NULL,
+        stripe_session_id TEXT UNIQUE NOT NULL,
+        buyer_email TEXT,
+        amount_cents INTEGER NOT NULL,
+        paid_at REAL NOT NULL)""")
     seed = max(int(os.environ.get("SCAN_COUNT_SEED", "0")), _scan_count)
     conn.execute("""INSERT OR IGNORE INTO counters (key, value) VALUES ('total_scans', ?)""", (seed,))
     conn.commit()
@@ -1341,20 +1350,71 @@ def compare(scan_id):
     return redirect(url_for("results", scan_id=scan_id) + "#compare")
 
 
+def _single_unavailable_reason() -> str | None:
+    """Why the $49 single audit can't be bought right now, or None.
+    'coming_soon' = payments not configured; 'unavailable' = browser checks
+    are down (the full audit needs them)."""
+    dev = os.environ.get("DEV_MODE", "").lower() == "true"
+    if not os.environ.get("STRIPE_SECRET_KEY") and not dev:
+        return "coming_soon"
+    if not _browser_available():
+        return "unavailable"
+    return None
+
+
+def _record_single_purchase(scan_id: str, stripe_session_id: str,
+                            buyer_email: str | None, amount_cents: int) -> bool:
+    """Record a paid single audit. True if this call added the row; False if
+    this Stripe session was already recorded."""
+    conn = _sqlite3.connect(str(_STORE_PATH), timeout=10)
+    try:
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO single_purchases "
+            "(scan_id, stripe_session_id, buyer_email, amount_cents, paid_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (scan_id, stripe_session_id, buyer_email, int(amount_cents), _time.time()))
+        conn.commit()
+        return cur.rowcount == 1
+    finally:
+        conn.close()
+
+
+def _single_purchase_for(scan_id: str) -> dict | None:
+    conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
+    try:
+        row = conn.execute(
+            "SELECT id, scan_id, stripe_session_id, buyer_email, amount_cents, paid_at "
+            "FROM single_purchases WHERE scan_id = ? ORDER BY paid_at DESC LIMIT 1",
+            (scan_id,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None
+    keys = ("id", "scan_id", "stripe_session_id", "buyer_email", "amount_cents", "paid_at")
+    return dict(zip(keys, row))
+
+
+_ALREADY_BOUGHT = ("A full audit was already bought for this scan. Run a new free "
+                   "scan, or email sergeigodev@gmail.com.")
+
+
 @app.route("/checkout/<scan_id>", methods=["POST"])
 def checkout(scan_id):
     data = _load_scan(scan_id)
     if not data:
         abort(404)
+    # Free-scan links are public: never charge twice, and never reveal (or
+    # redirect to) an existing paid report from here.
+    if data.get("meta", {}).get("final_scan_id") or _single_purchase_for(scan_id):
+        abort(409, description=_ALREADY_BOUGHT)
 
-    if not _browser_available():
+    reason = _single_unavailable_reason()
+    if reason == "unavailable":
         abort(503, description="Browser checks are temporarily unavailable. "
               "The full audit requires browser interaction checks. "
               "Please try again later or contact sergeigodev@gmail.com.")
-
     stripe_key = os.environ.get("STRIPE_SECRET_KEY")
-    price_id = os.environ.get("STRIPE_PRICE_ID")
-    if not stripe_key or not price_id:
+    if not stripe_key:
         # Only allow demo unlock if DEV_MODE is explicitly enabled
         if os.environ.get("DEV_MODE", "").lower() == "true":
             session[f"paid_verified_{scan_id}"] = True
@@ -1364,7 +1424,14 @@ def checkout(scan_id):
     import stripe
     stripe.api_key = stripe_key
     checkout_session = stripe.checkout.Session.create(
-        line_items=[{"price": price_id, "quantity": 1}],
+        line_items=[{
+            "price_data": {
+                "currency": "usd",
+                "unit_amount": SINGLE_AUDIT["price_cents"],
+                "product_data": {"name": "Agent-A full audit (1 page)"},
+            },
+            "quantity": 1,
+        }],
         mode="payment",
         allow_promotion_codes=True,
         success_url=request.host_url.rstrip("/") +
@@ -1372,7 +1439,7 @@ def checkout(scan_id):
                      "?session_id={CHECKOUT_SESSION_ID}",
         cancel_url=request.host_url.rstrip("/") +
                     url_for("results", scan_id=scan_id),
-        metadata={"scan_id": scan_id},
+        metadata={"scan_id": scan_id, "kind": "single"},
     )
     return redirect(checkout_session.url, code=303)
 
@@ -1399,6 +1466,9 @@ def payment_success(scan_id):
             if cs.payment_status in ("paid", "no_payment_required") and meta.get("scan_id") == scan_id:
                 payment_verified = True
                 buyer_email = cs.customer_details.email if cs.customer_details else None
+                _record_single_purchase(scan_id, stripe_session_id, buyer_email,
+                                        getattr(cs, "amount_total", None)
+                                        or SINGLE_AUDIT["price_cents"])
                 _logger.info("Payment verified for scan %s — unlocked", scan_id)
             else:
                 _logger.warning("Payment NOT verified for scan %s: status=%s, meta_scan_id=%s",
@@ -3868,6 +3938,18 @@ def stripe_webhook():
                 return jsonify({"received": True})
             if _fulfill_credit_purchase(agency_id, meta["pack"], cs["id"]):
                 _logger.info("Agency %s purchased %s via webhook", agency_id, meta["pack"])
+        elif (meta.get("kind") == "single" and meta.get("scan_id")
+                and cs.get("payment_status") in ("paid", "no_payment_required")):
+            # Record only. The run starts from the buyer's success redirect
+            # (cookie) or from /admin/orders — never from here.
+            if _load_scan(meta["scan_id"]):
+                details = cs.get("customer_details") or {}
+                if _record_single_purchase(meta["scan_id"], cs["id"], details.get("email"),
+                                           cs.get("amount_total") or SINGLE_AUDIT["price_cents"]):
+                    _logger.info("Single audit for scan %s recorded via webhook", meta["scan_id"])
+            else:
+                _logger.error("Webhook: paid single audit for unknown scan %r (session %s)",
+                              meta.get("scan_id"), cs.get("id"))
     return jsonify({"received": True})
 
 
