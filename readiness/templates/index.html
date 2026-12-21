@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agent-A — AI Shopping Readiness Scanner</title>
+  <title>Agent-A — Do AI assistants choose your store?</title>
   <link rel="canonical" href="{{ canonical_url }}">
-  {% set page_title = "Agent-A — AI Shopping Readiness Scanner" %}
-  {% set page_desc = "A real AI agent reads your product page, extracts the price and tries to reach checkout. " ~ stats.check_counts.total ~ "-check audit with evidence and fixes. Free preview." %}
+  {% set page_title = "Agent-A — Do AI assistants choose your store?" %}
+  {% set page_desc = "A real AI agent reads your product page, extracts the price and tries to reach checkout. " ~ stats.check_counts.total ~ "-check audit with evidence and fixes. Free scan." %}
   <meta name="description" content="{{ page_desc }}">
   {% import "_social_meta.html" as social with context %}{{ social.tags(page_title, page_desc) }}
+  {% set pack_list = packs.values() | list %}
   <script type="application/ld+json">
   {{ {
     "@context": "https://schema.org",
@@ -19,15 +20,150 @@
     "operatingSystem": "Web",
     "description": page_desc,
     "offers": [
-      {"@type": "Offer", "name": "Free preview", "price": "0", "priceCurrency": "USD"},
-      {"@type": "Offer", "name": "Agency pack, 10 scans", "price": "199", "priceCurrency": "USD"},
-      {"@type": "Offer", "name": "Agency pack, 25 scans", "price": "399", "priceCurrency": "USD"},
-      {"@type": "Offer", "name": "Agency pack, 100 scans", "price": "999", "priceCurrency": "USD"}
+      {"@type": "Offer", "name": "Free scan", "price": "0", "priceCurrency": "USD"},
+      {"@type": "Offer", "name": "Single audit", "price": (single.price_cents // 100) | string, "priceCurrency": "USD"},
+      {"@type": "Offer", "name": pack_list[0].label, "price": (pack_list[0].price_cents // 100) | string, "priceCurrency": "USD"},
+      {"@type": "Offer", "name": pack_list[1].label, "price": (pack_list[1].price_cents // 100) | string, "priceCurrency": "USD"}
     ]
   } | tojson }}
   </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <style>
+    /* Front page only. Editorial serif for display type, over the app's dark theme. */
+    :root {
+      --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
+      --you: #4ade80;
+      --rival: #f87171;
+      --ink-soft: #b4b4be;
+    }
+    .hero {
+      position: relative;
+      padding: 3.5rem 0 2rem;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 2.5rem;
+      align-items: center;
+    }
+    .hero::before {
+      content: "";
+      position: absolute; inset: -2rem 0 auto; pointer-events: none;
+      height: 520px; z-index: -1;
+      background:
+        radial-gradient(closest-side at 22% 45%, rgba(74,222,128,0.10), transparent),
+        radial-gradient(closest-side at 80% 50%, rgba(248,113,113,0.09), transparent);
+    }
+    .eyebrow {
+      font-size: 0.8rem; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--text-muted); margin-bottom: 1rem;
+    }
+    .hero-title {
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: clamp(2.6rem, 6.2vw, 4.4rem);
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      color: #fafafa;
+      margin: 0;
+    }
+    .hero-title .you {
+      color: var(--you);
+      font-style: italic;
+      text-decoration: underline;
+      text-decoration-color: rgba(74,222,128,0.45);
+      text-decoration-thickness: 0.06em;
+      text-underline-offset: 0.12em;
+    }
+    .hero-rival { display: block; color: var(--ink-soft); }
+    .hero-rival em { color: var(--rival); font-style: italic; }
+    .hero-sub {
+      font-size: 1.1rem; line-height: 1.65; color: var(--ink-soft);
+      max-width: 34rem; margin: 1.25rem 0 0;
+    }
+
+    /* The shortlist: an illustrated AI answer with redacted store names. */
+    .shortlist {
+      background: linear-gradient(180deg, #17171e, #111116);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem 1.25rem 1rem;
+      box-shadow: 0 30px 60px -30px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.02) inset;
+      transform: rotate(1.2deg);
+      animation: rise 0.7s ease-out both 0.15s;
+    }
+    .bubble { font-size: 0.92rem; line-height: 1.5; border-radius: 10px; padding: 0.65rem 0.85rem; }
+    .bubble.q { background: #23232d; margin-left: 2.5rem; color: var(--text); }
+    .bubble.a { color: var(--ink-soft); padding-left: 0; padding-right: 0; }
+    .who { display:block; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.25rem; }
+    .picks { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+    .picks li {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.45rem 0; border-top: 1px dashed #2a2a35;
+      animation: rise 0.5s ease-out both;
+    }
+    .picks li:nth-child(1) { animation-delay: 0.45s; }
+    .picks li:nth-child(2) { animation-delay: 0.6s; }
+    .picks li:nth-child(3) { animation-delay: 0.75s; }
+    .picks .n { font-family: var(--display); color: var(--text-muted); width: 1.2rem; }
+    .redact { height: 0.8rem; border-radius: 3px; background: #33333f; }
+    .picks li.yours .redact { background: transparent; border: 1px dashed var(--you); }
+    .picks li.yours .tag { font-size: 0.8rem; color: var(--you); font-family: var(--display); font-style: italic; }
+    .shortlist figcaption { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.75rem; }
+    .shortlist figcaption a { color: var(--accent-hover); }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    .hero-card { margin-top: 0.5rem; }
+    .hero-card .note a { color: var(--you); text-decoration: none; font-weight: 600; }
+
+    /* Pricing */
+    .pricing { margin: 3rem 0 1rem; scroll-margin-top: 70px; }
+    .pricing h2, .section-title-serif {
+      font-family: var(--display); font-weight: 600; font-size: 2rem;
+      letter-spacing: -0.01em; margin-bottom: 0.4rem;
+    }
+    .pricing .lede { color: var(--text-muted); margin-bottom: 1.5rem; max-width: 40rem; }
+    .price-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; }
+    .price-card {
+      position: relative; display: flex; flex-direction: column;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 1.25rem 1.1rem 1.1rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .price-card:hover { border-color: #3a3a48; transform: translateY(-2px); }
+    .price-card.featured { border-color: rgba(74,222,128,0.45); box-shadow: 0 0 0 1px rgba(74,222,128,0.15) inset; }
+    .price-card .name { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+    .price-card .amount { font-family: var(--display); font-size: 2.6rem; line-height: 1.1; color: #fafafa; margin: 0.35rem 0 0.1rem; }
+    .price-card .per { font-size: 0.82rem; color: var(--you); min-height: 1.2rem; }
+    .price-card ul { list-style: none; padding: 0; margin: 0.9rem 0 1.1rem; font-size: 0.88rem; color: var(--ink-soft); flex: 1; }
+    .price-card li { padding: 0.3rem 0 0.3rem 1.1rem; position: relative; line-height: 1.45; }
+    .price-card li::before { content: "—"; position: absolute; left: 0; color: #4a4a58; }
+    .price-card .cta {
+      display: block; text-align: center; text-decoration: none; font-weight: 600; font-size: 0.92rem;
+      padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid var(--border); color: var(--text);
+    }
+    .price-card .cta:hover { border-color: var(--accent); }
+    .price-card.featured .cta { background: var(--you); border-color: var(--you); color: #06240f; }
+    .price-card .cta.off { color: var(--text-muted); border-style: dashed; cursor: not-allowed; }
+    .price-card .hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem; text-align: center; }
+
+    .study {
+      display: grid; grid-template-columns: auto 1fr; gap: 1.25rem; align-items: start;
+    }
+    .study .mark { font-family: var(--display); font-size: 3.2rem; line-height: 1; color: var(--rival); }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; padding-top: 2rem; gap: 1.75rem; }
+      .shortlist { transform: none; }
+      .price-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 520px) {
+      .price-grid { grid-template-columns: 1fr; }
+      .bubble.q { margin-left: 1rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shortlist, .picks li { animation: none; }
+    }
+  </style>
 </head>
 <body>
   {% include "_nav.html" %}
@@ -35,14 +171,27 @@
   <div class="container">
 
     <!-- HERO -->
-    <header>
-      <h1>AI is answering your shoppers' questions.<br>Is it getting your facts right?</h1>
-      <p class="subtitle" style="font-size:1.25rem; line-height:1.7; max-width:700px; margin:1rem 0;">Shoppers ask ChatGPT, Perplexity and Gemini about products before they buy. We send our own AI shopper, built on Claude, to your product page: what it reads for price, stock, returns and shipping, and whether it can add to cart and reach checkout. Every result comes with the evidence.</p>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">A shopper asks an AI assistant where to buy</p>
+        <h1 class="hero-title">Do they choose <span class="you">you</span> <span class="hero-rival">&mdash; or your <em>competitor</em>?</span></h1>
+        <p class="hero-sub">AI assistants answer &ldquo;where should I buy&hellip;?&rdquo; by naming a few stores. We send our own AI shopper, built on Claude, to your product page: what it reads for price, stock, returns and shipping, and whether it can add to cart and reach checkout. Every result comes with the evidence.</p>
+      </div>
+      <figure class="shortlist" aria-label="Illustration of an AI assistant's answer naming three stores">
+        <div class="bubble q"><span class="who">Shopper</span>Where can I buy a linen duvet cover that ships fast?</div>
+        <div class="bubble a"><span class="who">AI assistant</span>Here are three stores worth a look:
+          <ol class="picks">
+            <li><span class="n">1</span><span class="redact" style="width:58%"></span></li>
+            <li><span class="n">2</span><span class="redact" style="width:44%"></span></li>
+            <li class="yours"><span class="n">3</span><span class="redact" style="width:30%"></span><span class="tag">you?</span></li>
+          </ol>
+        </div>
+        <figcaption>Illustration. <a href="{{ url_for('blog_lingerie_study') }}">See who Claude actually named for lingerie &rarr;</a></figcaption>
+      </figure>
     </header>
 
-    <!-- QUICK PREVIEW SCAN -->
+    <!-- FREE SCAN -->
     <div class="card hero-card">
-
       {% if error %}
       <p class="error-msg">{{ error }}</p>
       {% endif %}
@@ -51,7 +200,7 @@
       <form action="{{ url_for('scan') }}" method="post" class="scan-form" id="scan-form">
         <div class="input-row">
           <input type="text" id="url" name="url" placeholder="your-store.com/products/product-name" required>
-          <button type="submit" id="scan-btn">Quick preview</button>
+          <button type="submit" id="scan-btn">Free scan</button>
           <button type="button" id="clear-btn" style="display:none;" onclick="
             document.getElementById('stream-results').style.display='none';
             document.getElementById('stream-log').innerHTML='';
@@ -64,7 +213,7 @@
         </div>
       </form>
 
-      <p class="note">Free preview: {{ stats.check_counts.free }} structural checks, no AI. The AI shopper and browser agent run in the full audit for <a href="{{ url_for('agency_login') }}" style="color:#a78bfa;font-weight:600;text-decoration:none;">agency accounts</a>.</p>
+      <p class="note">Free: {{ stats.check_counts.free }} structural checks, no AI, no signup. The AI shopper and browser agent run in the paid audit, <a href="#pricing">from {{ single.price_display }}</a>.</p>
 
       <div id="stream-results" style="display:none; padding:1.5rem 0;">
         <div id="stream-legend" style="font-size:0.9rem; color:#8b8b96; margin-bottom:0.75rem;"><span style="color:#4ade80;">&#10003;</span> pass &nbsp; <span style="color:#f87171;">&#10007;</span> fail &nbsp; <span style="color:#facc15;">?</span> inconclusive</div>
@@ -171,7 +320,7 @@
               const es2 = elapsed % 60;
               const finalTime = em > 0 ? em + 'm ' + es2 + 's' : es2 + 's';
               timerSpan.textContent = finalTime;
-              addLine('<br><span style="color:#4ade80;font-weight:bold;">Preview complete &mdash; ' + finalTime + '</span>');
+              addLine('<br><span style="color:#4ade80;font-weight:bold;">Scan complete &mdash; ' + finalTime + '</span>');
               const isBlocked = d.score !== undefined && d.score <= 5 && d.headline && d.headline.indexOf('BLOCKED') !== -1;
               scoreDiv.style.display = 'block';
               if (isBlocked) {
@@ -181,7 +330,7 @@
               } else {
                 const color = d.score >= 80 ? '#4ade80' : d.score >= 50 ? '#facc15' : '#f87171';
                 const failLine = failCount > 0
-                  ? '<div style="color:#f87171;font-weight:600;font-size:1rem;margin:0.5rem 0;">' + failCount + ' issue' + (failCount !== 1 ? 's' : '') + ' found — this is just the structural preview</div>'
+                  ? '<div style="color:#f87171;font-weight:600;font-size:1rem;margin:0.5rem 0;">' + failCount + ' issue' + (failCount !== 1 ? 's' : '') + ' found — this is just the structural scan</div>'
                   : '';
                 scoreDiv.innerHTML = '<div style="font-size:2.5rem;font-weight:bold;color:' + color + ';">' + esc(d.score) + '/100</div>'
                   + '<div style="color:#c8c8d0;margin:0.5rem 0;">' + esc(d.headline) + '</div>'
@@ -189,7 +338,7 @@
                   + '<div style="margin-top:1rem;"><a href="/results/' + esc(d.scan_id) + '" class="btn-pay" style="display:inline-block;text-decoration:none;">See full results &rarr;</a></div>';
               }
               document.getElementById('scan-btn').disabled = false;
-              document.getElementById('scan-btn').textContent = 'Quick preview';
+              document.getElementById('scan-btn').textContent = 'Free scan';
               document.getElementById('clear-btn').style.display = '';
             }
             else if (d.type === 'error') {
@@ -199,7 +348,7 @@
               addLine('<span style="color:#f87171;">Error: ' + esc(d.message) + '</span>');
               document.getElementById('scan-btn').disabled = false;
               document.getElementById('clear-btn').style.display = '';
-              document.getElementById('scan-btn').textContent = 'Quick preview';
+              document.getElementById('scan-btn').textContent = 'Free scan';
             }
           };
 
@@ -209,217 +358,166 @@
             timerSpan.textContent = '';
             addLine('<span style="color:#f87171;">Connection lost. Please try again.</span>');
             document.getElementById('scan-btn').disabled = false;
-            document.getElementById('scan-btn').textContent = 'Quick preview';
+            document.getElementById('scan-btn').textContent = 'Free scan';
           };
         });
       </script>
     </div>
 
-    <!-- WHAT MAKES THIS DIFFERENT -->
-    <div class="card" style="border:1px solid rgba(99,102,241,0.3); background:linear-gradient(135deg, rgba(99,102,241,0.05), rgba(167,139,250,0.05));">
-      <h2 style="text-align:center; margin-bottom:0.5rem;">Static checks tell you the data is there.<br>We test whether an AI agent gets it right.</h2>
-      <p style="text-align:center; color:var(--text-muted); max-width:600px; margin:0 auto 1.5rem;">Free scanners, including Shopify's, check your markup and page structure. We run those checks too. The full audit then sends an AI shopper to your page: it extracts your price, stock, returns and shipping 10 times per check, then a browser agent tries to find the right variant, add to cart and reach checkout. You see where it fails, with screenshots.</p>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1.25rem; max-width:700px; margin:0 auto;">
-        <div style="text-align:center; padding:1rem;">
-          <div style="font-size:2rem; font-weight:700; color:#6366f1;">{{ stats.check_counts.total }}</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">checks across 6 categories</div>
+    <!-- PRICING -->
+    <section class="pricing" id="pricing">
+      <h2>How to find out</h2>
+      <p class="lede">Start free. Pay only for the full audit: our AI shopper reads your page {{ shopper_runs }} times and a browser agent tries to buy.</p>
+      {% set paid_on = single_state != "coming_soon" %}
+      <div class="price-grid">
+        <div class="price-card">
+          <span class="name">Free scan</span>
+          <span class="amount">$0</span>
+          <span class="per">no signup</span>
+          <ul>
+            <li>{{ stats.check_counts.free }} structural checks</li>
+            <li>Score and findings in under a minute</li>
+            <li>No AI: page structure only</li>
+          </ul>
+          <a class="cta" href="#scan-top" onclick="document.getElementById('url').focus();">Run a free scan</a>
         </div>
-        <div style="text-align:center; padding:1rem;">
-          <div style="font-size:2rem; font-weight:700; color:#6366f1;">10</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">AI shopper runs per extraction check</div>
+
+        <div class="price-card featured">
+          <span class="name">Single audit</span>
+          <span class="amount">{{ single.price_display }}</span>
+          <span class="per">one product page</span>
+          <ul>
+            <li>Full audit: {{ stats.check_counts.paid }} checks</li>
+            <li>AI shopper reads your page {{ shopper_runs }} times; a browser agent tries add to cart and checkout</li>
+            <li>Fix recipes for failing checks</li>
+            <li>One &ldquo;were you named?&rdquo; check, by email within 3 business days</li>
+          </ul>
+          {% if single_state is none %}
+          <a class="cta" href="#scan-top" onclick="document.getElementById('url').focus();">Start with a free scan</a>
+          <p class="hint">Run a free scan first, then upgrade from your results.</p>
+          {% else %}
+          <span class="cta off" aria-disabled="true">{{ "Coming soon" if single_state == "coming_soon" else "Temporarily unavailable" }}</span>
+          {% endif %}
         </div>
-        <div style="text-align:center; padding:1rem;">
-          <div style="font-size:2rem; font-weight:700; color:#6366f1;">5</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">browser purchase flows tested</div>
+
+        {% for key, p in packs.items() %}
+        <div class="price-card">
+          <span class="name">{{ p.label }}</span>
+          <span class="amount">{{ p.price_display }}</span>
+          <span class="per">${{ "%.2f" | format(p.price_cents / p.credits / 100) }} per page</span>
+          <ul>
+            <li>{{ p.credits }} full audits, any product pages</li>
+            <li>Run them from your account when you like</li>
+            <li>One &ldquo;were you named?&rdquo; check, by email within 3 business days</li>
+          </ul>
+          {% if paid_on %}
+          <a class="cta" href="{{ url_for('agency_register') }}">Create an account</a>
+          {% else %}
+          <span class="cta off" aria-disabled="true">Coming soon</span>
+          {% endif %}
         </div>
+        {% endfor %}
       </div>
-    </div>
+    </section>
 
     <!-- WHAT YOU GET -->
     <div id="what-you-get" class="how-it-works" style="scroll-margin-top:70px;">
-      <h2>What's in a full scan</h2>
+      <h2>What's in a full audit</h2>
       <div class="check-grid">
         <div class="check-item">
           <span class="check-num">01</span>
           <strong>Structural analysis ({{ stats.check_counts.free }} checks)</strong>
-          <span>JSON-LD, price visibility, robots.txt, llms.txt, sitemap, page speed, crawler access across GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, prompt injection detection, admin exposure, and 8 commerce protocol checks.</span>
+          <span>JSON-LD, price visibility, robots.txt, llms.txt, sitemap, page speed, crawler access across GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, prompt injection detection, admin exposure, and commerce protocol checks. This part is the free scan.</span>
         </div>
         <div class="check-item">
           <span class="check-num">02</span>
-          <strong>AI extraction testing (5 checks)</strong>
-          <span>A real Claude-powered AI shopper reads your page 10 times and extracts price, availability, product name, return policy, and shipping. We grade accuracy against your actual data and consistency across runs.</span>
+          <strong>AI extraction testing</strong>
+          <span>A Claude-powered AI shopper reads your page {{ shopper_runs }} times and extracts price, availability, product name, return policy, and shipping. We grade accuracy against your page and consistency across runs.</span>
         </div>
         <div class="check-item">
           <span class="check-num">03</span>
-          <strong>Browser purchase flows (5 checks)</strong>
-          <span>An AI agent with a real browser tries to: add to cart, find your product via search, reach checkout, navigate from homepage to product, and discover related products. You see every step with screenshots.</span>
+          <strong>Browser purchase flows</strong>
+          <span>An AI agent with a real browser tries to add to cart, find your product via search, reach checkout, get from your homepage to the product, and find related products. You see every step with screenshots.</span>
         </div>
         <div class="check-item">
           <span class="check-num">04</span>
-          <strong>Revenue impact estimate</strong>
-          <span>Based on your product price and failure pattern, we estimate how much agent-assisted revenue you're leaving on the table monthly and annually, with transparent math you can adjust.</span>
+          <strong>Fix recipes for failing checks</strong>
+          <span>Code and instructions for your platform, ordered by severity. Each recipe cross-references related checks.</span>
         </div>
         <div class="check-item">
           <span class="check-num">05</span>
-          <strong>Fix recipes for failing checks</strong>
-          <span>Copy-paste code fixes for your platform, prioritized by severity and weight. Each recipe cross-references related checks so you fix root causes, not symptoms.</span>
+          <strong>Revenue impact estimate</strong>
+          <span>A monthly and annual range based on your product price and failure pattern, with the math shown so you can adjust it.</span>
         </div>
         <div class="check-item">
           <span class="check-num">06</span>
-          <strong>White-label reports</strong>
-          <span>Agency accounts get branded reports with their name — share directly with clients. Includes shareable URLs, agent trace pages with step-by-step screenshots, and badge embeds.</span>
-        </div>
-        <div class="check-item">
-          <span class="check-num">07</span>
           <strong>Store agent &amp; UCP checks</strong>
-          <span>If your store publishes a UCP profile (Universal Commerce Protocol), we ask your store's own AI agent about returns and US shipping and compare its answers with your policy pages. We also check that the product data agents get through UCP matches your page.</span>
+          <span>If your store publishes a UCP profile (Universal Commerce Protocol), we ask your store's own AI agent about returns and US shipping and compare its answers with your policy pages.</span>
         </div>
       </div>
     </div>
 
-    <!-- FOR AGENCIES -->
-    <div class="card paywall-card" id="agencies" style="text-align:center; scroll-margin-top:70px;">
-      <h2 style="margin-bottom:0.5rem;">Built for agencies</h2>
-      <p style="color:var(--text-muted); max-width:550px; margin:0 auto 1.5rem;">Scan any client store, get a white-label report with fix recipes. Your clients see the problems &mdash; you sell the fixes.</p>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:1rem; max-width:600px; margin:0 auto 1.5rem;">
-        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem; text-align:center;">
-          <div style="font-size:1.4rem; font-weight:700;">$199</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">10 scans</div>
-          <div style="font-size:0.8rem; color:var(--accent);">$20/scan</div>
-        </div>
-        <div style="background:var(--bg); border:1px solid var(--accent); border-radius:8px; padding:1rem; text-align:center;">
-          <div style="font-size:1.4rem; font-weight:700;">$399</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">25 scans</div>
-          <div style="font-size:0.8rem; color:var(--accent);">$16/scan</div>
-        </div>
-        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem; text-align:center;">
-          <div style="font-size:1.4rem; font-weight:700;">$999</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">100 scans</div>
-          <div style="font-size:0.8rem; color:var(--accent);">$10/scan</div>
-        </div>
-      </div>
-      <a href="{{ url_for('agency_register') }}" class="btn-pay" style="display:inline-block; text-decoration:none; font-size:1.1rem; padding:0.85rem 2rem;">Create agency account</a>
-      <p style="font-size:0.85rem; color:var(--text-muted); margin-top:1rem;"><a href="{{ url_for('agency_landing') }}" style="color:var(--accent);">How agencies use Agent-A</a> &middot; <a href="{{ url_for('sample_report') }}" style="color:var(--accent);">See a sample report</a> &middot; <a href="{{ url_for('agency_login') }}" style="color:var(--accent);">Already have an account?</a></p>
-    </div>
-
-    <!-- HOW IT WORKS -->
-    <div id="how-it-works" class="card" style="scroll-margin-top:70px;">
-      <h2>How it works</h2>
-      <div class="steps">
-        <div class="step">
-          <span class="step-num">1</span>
-          <div>
-            <strong>Run the free preview</strong>
-            <p>Paste any product URL above. We run {{ stats.check_counts.free }} structural checks live and give you a score with headline findings in under a minute. No payment, no signup.</p>
-          </div>
-        </div>
-        <div class="step">
-          <span class="step-num">2</span>
-          <div>
-            <strong>Create an agency account</strong>
-            <p>Sign up, buy a credit pack, and scan any client's store. The full scan sends a real AI shopping agent, tests browser purchase flows, and takes 2&ndash;4 minutes streamed live.</p>
-          </div>
-        </div>
-        <div class="step">
-          <span class="step-num">3</span>
-          <div>
-            <strong>Send the report to your client</strong>
-            <p>Every scan produces a white-label report with your agency name: scores, findings, fix recipes, agent traces with screenshots, and badge embeds. Share the link or download a PDF.</p>
-          </div>
-        </div>
+    <!-- WHO AI RECOMMENDS -->
+    <div class="card study">
+      <span class="mark" aria-hidden="true">?</span>
+      <div>
+        <h2 class="section-title-serif" style="font-size:1.6rem;">Who does AI name when shoppers ask?</h2>
+        <p style="color:var(--ink-soft);">We asked Claude the questions lingerie shoppers ask and counted which brands it named. The paid audit includes the same &ldquo;were you named?&rdquo; check for your store.</p>
+        <p style="margin-top:0.75rem;"><a href="{{ url_for('blog_lingerie_study') }}" style="color:var(--accent-hover);">Read the lingerie study</a> &middot; <a href="{{ url_for('example_competitor_check') }}" style="color:var(--accent-hover);">See an example check</a></p>
       </div>
     </div>
 
-    <!-- WHO'S SHOPPING -->
-    <div class="card">
-      <h2>Who's already sending agents to your store</h2>
-      <div class="agent-logos">
-        <span class="agent-tag">ChatGPT Shopping</span>
-        <span class="agent-tag">Gemini</span>
-        <span class="agent-tag">Perplexity</span>
-        <span class="agent-tag">Amazon Rufus</span>
-        <span class="agent-tag">Microsoft Copilot</span>
-      </div>
-      <p style="font-size:0.9rem; color:var(--text-muted); margin-top:1rem;">When a shopper asks one of these agents to find a product, the agent reads your page to decide whether to recommend you. If the agent reads wrong data or can't reach checkout, it may recommend someone else.</p>
-    </div>
-
-    <!-- STATS -->
-    {% if stats.total_brands >= 10 %}
-    <div class="card" style="padding:1rem 1.5rem;">
-      <div class="stat-row" style="gap:1rem;">
-        <div class="stat-item">
-          <span class="stat-number">{{ stats.total_brands }}</span>
-          <span class="stat-label">Stores scanned (free checks)</span>
-        </div>
-        {% if stats.failing_pct %}
-        <div class="stat-item">
-          <span class="stat-number" style="color:#f87171;">{{ stats.failing_pct }}%</span>
-          <span class="stat-label">Failing a critical or high-priority check</span>
-        </div>
-        {% endif %}
-        <div class="stat-item">
-          <span class="stat-number">{{ stats.check_counts.total }}</span>
-          <span class="stat-label">Checks per audit</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-number">6</span>
-          <span class="stat-label">Categories tested</span>
-        </div>
+    <!-- Tools -->
+    <div class="card" style="scroll-margin-top:70px;">
+      <h2>Free tools</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:1rem;">
+        <a href="{{ url_for('leaderboard_page') }}" style="display:block; text-decoration:none; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem;">
+          <div style="font-weight:600; color:var(--text); margin-bottom:0.3rem;">AI Shopping Leaderboard</div>
+          <div style="font-size:0.85rem; color:var(--text-muted);">See how DTC brands rank for AI agent readability and shoppability across verticals.</div>
+        </a>
+        <a href="{{ url_for('agent_traffic_page') }}" style="display:block; text-decoration:none; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem;">
+          <div style="font-weight:600; color:var(--text); margin-bottom:0.3rem;">AI Agents Shopping Guide</div>
+          <div style="font-size:0.85rem; color:var(--text-muted);">Which AI agents can shop on your store and what happens when they can't buy.</div>
+        </a>
       </div>
     </div>
-    {% endif %}
 
     <!-- FAQ -->
     <div id="faq" class="card" style="scroll-margin-top:120px;">
       <h2>FAQ</h2>
       <div class="faq">
         <details>
-          <summary>What's the difference between the free preview and a full scan?</summary>
-          <p>The free preview runs {{ stats.check_counts.free }} structural checks in under a minute. The full scan adds real AI extraction testing (10 runs), 5 browser purchase flows with screenshots, fix recipes, and a revenue impact estimate.</p>
+          <summary>What's the difference between the free scan and the full audit?</summary>
+          <p>The free scan runs {{ stats.check_counts.free }} structural checks on your page, with no AI. The full audit runs all {{ stats.check_counts.paid }} checks: our AI shopper reads your page {{ shopper_runs }} times, a browser agent tries to add to cart and reach checkout, and you get fix recipes and a revenue impact estimate.</p>
+        </details>
+        <details>
+          <summary>What is the &ldquo;were you named?&rdquo; check?</summary>
+          <p>We write about 10 questions a shopper in your category might ask an AI assistant, ask them, and tell you which stores the answers name and whether yours is one of them. It's done by hand for now and arrives by email within 3 business days of your purchase.</p>
+        </details>
+        <details>
+          <summary>Do I need an account?</summary>
+          <p>Not for one page: run the free scan, then buy the full audit from your results. For 5 or 10 pages, create an account, buy a pack and run the audits from your account.</p>
         </details>
         <details>
           <summary>How is this different from Shopify's free scanner?</summary>
-          <p>Shopify's scanner checks your markup and page structure. We do that too (for free). The full scan goes further: we send an AI shopper to read your page 10 times, and a browser agent tries to add to cart and reach checkout. Static checks tell you if the data is present. Our scan tells you if an AI agent can actually use it.</p>
+          <p>Shopify's scanner checks your markup and page structure. We do that too, for free. The full audit goes further: an AI shopper reads your page and a browser agent tries to buy. Static checks tell you the data is there. The audit tells you whether an AI agent gets it right.</p>
         </details>
         <details>
           <summary>What stores do you support?</summary>
-          <p>Optimized for Shopify. Most checks work on any platform including WooCommerce and BigCommerce. A few checks (like cart API) are Shopify-specific and show as inconclusive on other platforms.</p>
+          <p>Optimized for Shopify. Most checks work on any platform, including WooCommerce and BigCommerce. A few checks (like cart API) are Shopify-specific and show as inconclusive on other platforms.</p>
         </details>
         <details>
-          <summary>How long does a full scan take?</summary>
-          <p>The free preview takes 15&ndash;30 seconds. A full scan takes 2&ndash;4 minutes because it runs real AI extraction tests and browser purchase flows. Results stream live so you can watch in real time.</p>
+          <summary>How long does it take?</summary>
+          <p>The free scan takes 15&ndash;30 seconds. A full audit takes 2&ndash;4 minutes and streams live so you can watch it run.</p>
         </details>
-        <details>
-          <summary>Can I white-label the reports?</summary>
-          <p>Yes. Agency scans produce reports with your agency name instead of Agent-A branding. Share the link directly with your clients.</p>
-        </details>
-        <details>
-          <summary>What does it cost agencies?</summary>
-          <p>Each scan costs $10&ndash;$20 depending on your pack. You set the price for the optimization work the report identifies.</p>
-        </details>
-      </div>
-    </div>
-
-    <!-- Tools -->
-    <div class="card" style="scroll-margin-top:70px;">
-      <h2>Free Tools</h2>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:1rem;">
-        <a href="{{ url_for('agent_traffic_page') }}" style="display:block; text-decoration:none; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem; transition:border-color 0.2s;">
-          <div style="font-weight:600; color:var(--text); margin-bottom:0.3rem;">AI Agents Shopping Guide</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">Learn which AI agents can shop on your store and what happens when they can't buy.</div>
-        </a>
-        <a href="{{ url_for('leaderboard_page') }}" style="display:block; text-decoration:none; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:1rem; transition:border-color 0.2s;">
-          <div style="font-weight:600; color:var(--text); margin-bottom:0.3rem;">AI Shopping Leaderboard</div>
-          <div style="font-size:0.85rem; color:var(--text-muted);">See how DTC brands rank for AI agent readability and shoppability across verticals.</div>
-        </a>
       </div>
     </div>
 
     <!-- BOTTOM CTA -->
-    <div class="card paywall-card">
-      <h2>AI agents are already deciding<br>whether to recommend your store.</h2>
-      <p style="color:var(--text-muted); margin-bottom:1rem;">Find out what they see.</p>
-      <a href="#scan-top" class="btn-pay" style="display:inline-block; text-decoration:none;" onclick="document.getElementById('url').focus();">Run the free preview</a>
+    <div class="card paywall-card" style="text-align:center;">
+      <h2 class="section-title-serif">Do they choose <span style="color:var(--you); font-style:italic;">you</span>?</h2>
+      <p style="color:var(--text-muted); margin-bottom:1rem;">Find out what AI shoppers see on your product page.</p>
+      <a href="#scan-top" class="btn-pay" style="display:inline-block; text-decoration:none;" onclick="document.getElementById('url').focus();">Run a free scan</a>
     </div>
     {% include "_footer.html" %}
   </div>

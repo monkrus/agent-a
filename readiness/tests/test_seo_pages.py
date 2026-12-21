@@ -41,7 +41,7 @@ def test_json_ld_valid(client, path, ld_type):
     data = json.loads(blocks[0])
     assert data["@type"] == ld_type
     assert data["url"] == f"http://localhost{path}"
-    assert {o["price"] for o in data["offers"]} >= {"199", "399", "999"}
+    assert {o["price"] for o in data["offers"]} == {"0", "49", "149", "249"}
 
 
 @pytest.mark.parametrize("path", ["/", "/agent-traffic"])
@@ -57,10 +57,6 @@ def test_meta_description_and_brand(client, path):
     html = _html(client, path)
     assert re.search(r'<meta name="description" content="[^"]{40,}">', html)
     assert re.search(r"<title>[^<]*Agent-A</title>", html)
-
-
-def test_homepage_links_agency_page(client):
-    assert 'href="/agency"' in _html(client, "/")
 
 
 def test_og_image_and_favicon_served(client):
@@ -364,7 +360,7 @@ def _owner_free_scan(tmp_path, scan_id="cdcdcdcdcdcd"):
 
 def test_store_owner_pages_have_no_agency_wording(client, tmp_path):
     sid = _owner_free_scan(tmp_path)
-    paths = ["/sample-report", "/checks", "/leaderboard", "/how-it-compares", "/blog",
+    paths = ["/", "/sample-report", "/checks", "/leaderboard", "/how-it-compares", "/blog",
              "/agent-traffic", "/agency/login", "/agency/register", "/llms.txt",
              f"/results/{sid}", f"/r/{sid}"]
     paths.append("/checks/" + appmod._public_checks()[-1]["slug"])
@@ -394,3 +390,39 @@ def test_nav_has_log_in(client):
 def test_register_asks_for_name_or_store(client):
     html = _html(client, "/agency/register")
     assert "Your name or store name" in html and "Create an account" in html
+
+
+# ---- front page (Dec 2026) ----------------------------------------------------
+
+def _pricing(html):
+    i = html.index('id="pricing"')
+    return html[i:html.index("</section>", i)]
+
+
+def test_front_page_hero(client):
+    html = _html(client, "/")
+    h1 = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S).group(1)
+    assert " ".join(re.sub(r"<[^>]+>", "", h1).split()) == "Do they choose you &mdash; or your competitor?"
+    assert '<button type="submit" id="scan-btn">Free scan</button>' in html
+
+
+def test_front_page_pricing_cards(client, monkeypatch):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    monkeypatch.setattr(appmod, "_browser_available", lambda: True)
+    pricing = _pricing(_html(client, "/"))
+    for text in ("$0", "$49", "$149", "$249", "within 3 business days"):
+        assert text in pricing, text
+    assert 'href="/agency/register"' in pricing
+    assert "Coming soon" not in pricing
+
+
+def test_front_page_pricing_coming_soon_without_stripe(client, monkeypatch):
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("DEV_MODE", raising=False)
+    pricing = _pricing(_html(client, "/"))
+    assert "Coming soon" in pricing
+    assert "/agency/register" not in pricing
+
+
+def test_front_page_links_study(client):
+    assert 'href="/blog/ai-lingerie-recommendations"' in _html(client, "/")

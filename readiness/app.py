@@ -692,12 +692,18 @@ def _find_previous_scan(target_url, current_scan_id):
 
 # ---- Routes ----------------------------------------------------------------
 
+def _pricing_context() -> dict:
+    return {"packs": _visible_packs(), "single": SINGLE_AUDIT,
+            "single_state": _single_unavailable_reason(),
+            "shopper_runs": _paid_scan_n()}
+
+
 @app.route("/")
 def index():
     stats = _scan_stats()
     stats["total_scans"] = _get_scan_count()
     stats["check_counts"] = _check_counts()
-    return render_template("index.html", stats=stats)
+    return render_template("index.html", stats=stats, **_pricing_context())
 
 
 @app.route("/agency")
@@ -712,7 +718,8 @@ def _index_with_error(error, status=200):
     stats = _scan_stats()
     stats["total_scans"] = _get_scan_count()
     stats["check_counts"] = _check_counts()
-    return render_template("index.html", error=error, stats=stats), status
+    return render_template("index.html", error=error, stats=stats,
+                           **_pricing_context()), status
 
 
 import threading as _threading
