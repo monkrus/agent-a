@@ -1269,7 +1269,12 @@ def results(scan_id):
                            fix_first=fix_first,
                            journey_groups=journey_groups,
                            prev_scan=prev_scan,
-                           agency_name=agency_name)
+                           agency_name=agency_name,
+                           single_state=("bought" if data.get("meta", {}).get("final_scan_id")
+                                         or _single_purchase_for(scan_id)
+                                         else _single_unavailable_reason()),
+                           single_price=SINGLE_AUDIT["price_display"],
+                           packs=_visible_packs())
 
 
 @app.route("/compare/<scan_id>", methods=["POST"])

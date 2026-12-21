@@ -253,3 +253,39 @@ def test_start_order_unlocks_processing_for_admin(env, monkeypatch):
     r = c.post(f"/admin/orders/{SID}/start", data={"csrf_token": "test-csrf"})
     assert r.status_code == 302 and r.headers["Location"].endswith(f"/processing/{SID}")
     assert c.get(f"/processing/{SID}").status_code == 200
+
+
+# ---- results paywall ----------------------------------------------------------
+
+def _paywall(env, meta_extra=None):
+    meta = {"target": "https://shop.example/p", "tier": "free", **(meta_extra or {})}
+    _write(env, SID, meta, results=[], headline="h", readiness_score=50)
+    html = appmod.app.test_client().get(f"/results/{SID}").get_data(as_text=True)
+    i = html.index('id="paywall"')
+    return html[i:i + 8000]
+
+
+def test_paywall_offers_single_audit(env):
+    pw = _paywall(env)
+    assert f'action="/checkout/{SID}"' in pw
+    assert "Full audit of this page — $49" in pw
+    assert "5 pages $149" in pw and "10 pages $249" in pw
+
+
+def test_paywall_coming_soon_without_stripe(env, monkeypatch):
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    pw = _paywall(env)
+    assert "Coming soon" in pw and "/checkout/" not in pw
+
+
+def test_paywall_unavailable_when_browser_down(env, monkeypatch):
+    monkeypatch.setattr(appmod, "_browser_available", lambda: False)
+    pw = _paywall(env)
+    assert "Temporarily unavailable" in pw and "/checkout/" not in pw
+
+
+def test_paywall_after_purchase_has_no_buy_button(env):
+    appmod._record_single_purchase(SID, "cs_1", "b@x.y", 4900)
+    pw = _paywall(env)
+    assert "/checkout/" not in pw
+    assert "already bought" in pw
