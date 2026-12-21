@@ -30,12 +30,11 @@ def test_check_counts_follow_yaml(client, monkeypatch):
     monkeypatch.setattr(appmod, "_check_counts", lambda: {"free": 7, "paid": 9, "total": 9})
     home = _html(client, "/")
     assert "9-check audit" in home and "Structural analysis (7 checks)" in home
-    assert "9 checks, 6 categories" in _html(client, "/agency")
     sample = _html(client, "/sample-report")
     assert "7 structural checks also included" in sample and "+ 4 more structural checks" in sample
 
 
-@pytest.mark.parametrize("path,ld_type", [("/", "SoftwareApplication"), ("/agency", "Service")])
+@pytest.mark.parametrize("path,ld_type", [("/", "SoftwareApplication")])
 def test_json_ld_valid(client, path, ld_type):
     blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', _html(client, path), re.S)
     assert len(blocks) == 1
@@ -45,7 +44,7 @@ def test_json_ld_valid(client, path, ld_type):
     assert {o["price"] for o in data["offers"]} >= {"199", "399", "999"}
 
 
-@pytest.mark.parametrize("path", ["/", "/agency", "/agent-traffic"])
+@pytest.mark.parametrize("path", ["/", "/agent-traffic"])
 def test_social_tags(client, path):
     html = _html(client, path)
     assert f'<meta property="og:url" content="http://localhost{path}">' in html
@@ -87,11 +86,11 @@ def test_unknown_leaderboard_vertical_404(client):
     assert client.get("/leaderboard").status_code == 200
 
 
-@pytest.mark.parametrize("path", ["/", "/agency", "/sample-report", "/leaderboard", "/agent-traffic"])
+@pytest.mark.parametrize("path", ["/", "/sample-report", "/leaderboard", "/agent-traffic"])
 def test_shared_footer_links(client, path):
     html = _html(client, path)
     footer = html[html.rindex("<footer>"):]
-    for href in ('href="/"', 'href="/agency"', 'href="/sample-report"', 'href="/leaderboard"', 'href="/agent-traffic"'):
+    for href in ('href="/"', 'href="/#pricing"', 'href="/sample-report"', 'href="/leaderboard"', 'href="/agent-traffic"'):
         assert href in footer, (path, href)
 
 
@@ -199,7 +198,7 @@ def test_public_copy_has_no_retired_claims(client):
     retired = ["Most stores fail", "60x", "60&ndash;150x", "393%", "Most popular",
                "It tries to buy", "for every failure", "32 agent-readiness",
                "other 38 checks", "57 out of 100", "Typical engagement"]
-    for path in ("/", "/agency", "/agent-traffic", "/leaderboard", "/sample-report", "/how-it-compares"):
+    for path in ("/", "/agent-traffic", "/leaderboard", "/sample-report", "/how-it-compares"):
         html = _html(client, path)
         for phrase in retired:
             assert phrase not in html, (path, phrase)
@@ -257,7 +256,7 @@ def test_branded_404_with_nav(client):
 
 
 def test_public_pages_share_one_nav(client):
-    for path in ("/", "/agency", "/leaderboard", "/agent-traffic", "/sample-report",
+    for path in ("/", "/leaderboard", "/agent-traffic", "/sample-report",
                  "/checks", "/how-it-compares", "/blog"):
         html = _html(client, path)
         assert html.count('class="top-nav"') == 1, path
@@ -306,7 +305,6 @@ def test_post_listed_and_in_sitemap(client):
     assert "/blog/ai-lingerie-recommendations" in _html(client, "/blog")
     sm = client.get("/sitemap.xml").get_data(as_text=True)
     assert "/blog/ai-lingerie-recommendations" in sm and "/example/competitor-check" in sm
-    assert "/example/competitor-check" in _html(client, "/agency")
 
 
 def test_example_is_anonymised(client):
@@ -347,3 +345,52 @@ def test_post_wording_and_listing_are_data_driven(client):
     assert "brands we tracked" in post
     import app as _a
     assert not any(ch.isdigit() for ch in [p for p in _a.BLOG_POSTS if p["endpoint"] == "blog_lingerie_study"][0]["title"])
+
+
+# ---- store-owner accounts: no agency wording (Dec 2026) ----------------------
+
+AGENCY_PHRASES = ("For agencies", "agency account", "Agency account", "Agency login",
+                  "Agency Login", "Built for agencies", "Agency name")
+
+
+def _owner_free_scan(tmp_path, scan_id="cdcdcdcdcdcd"):
+    scan = {"scan_id": scan_id, "readiness_score": 60, "headline": "h",
+            "meta": {"target": "https://shop.example/products/x", "n": 0, "tier": "free",
+                     "timestamp": "2026-12-20T00:00:00"},
+            "results": []}
+    (tmp_path / f"{scan_id}.json").write_text(json.dumps(scan))
+    return scan_id
+
+
+def test_store_owner_pages_have_no_agency_wording(client, tmp_path):
+    sid = _owner_free_scan(tmp_path)
+    paths = ["/sample-report", "/checks", "/leaderboard", "/how-it-compares", "/blog",
+             "/agent-traffic", "/agency/login", "/agency/register", "/llms.txt",
+             f"/results/{sid}", f"/r/{sid}"]
+    paths.append("/checks/" + appmod._public_checks()[-1]["slug"])
+    for path in paths:
+        html = _html(client, path)
+        for phrase in AGENCY_PHRASES:
+            assert phrase not in html, (path, phrase)
+
+
+def test_agency_page_redirects_to_pricing(client):
+    r = client.get("/agency")
+    assert r.status_code == 302
+    assert r.headers["Location"].endswith("/#pricing")
+
+
+def test_sitemap_has_no_agency_page(client):
+    sm = client.get("/sitemap.xml").get_data(as_text=True)
+    assert "/agency<" not in sm and "/agency/" not in sm
+
+
+def test_nav_has_log_in(client):
+    html = _html(client, "/leaderboard")
+    assert '<a href="/agency/login" class="nav-cta">Log in</a>' in html
+    assert 'href="/#pricing"' in html
+
+
+def test_register_asks_for_name_or_store(client):
+    html = _html(client, "/agency/register")
+    assert "Your name or store name" in html and "Create an account" in html

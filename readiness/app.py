@@ -702,8 +702,9 @@ def index():
 
 @app.route("/agency")
 def agency_landing():
-    """Dedicated landing page for agencies."""
-    return render_template("agency_landing.html", check_counts=_check_counts())
+    """Agencies are off (Dec 2026): old links land on the front-page pricing.
+    agency_landing.html is kept for when they're switched back on."""
+    return redirect(url_for("index") + "#pricing", 302)
 
 
 def _index_with_error(error, status=200):
@@ -2157,11 +2158,11 @@ def _security_headers(response):
 
 # Marketing pages search engines may index. Everything else is noindex by
 # default (allowlist), so new routes start private.
-INDEXABLE_ENDPOINTS = ("index", "agency_landing", "sample_report",
+INDEXABLE_ENDPOINTS = ("index", "sample_report",
                        "leaderboard_page", "agent_traffic_page",
                        "checks_index", "check_page", "how_it_compares",
                        "blog_index", "blog_store_agent")
-SITEMAP_ENDPOINTS = ("index", "agency_landing", "sample_report",
+SITEMAP_ENDPOINTS = ("index", "sample_report",
                      "leaderboard_page", "agent_traffic_page", "checks_index",
                      "how_it_compares", "blog_index", "blog_store_agent",
                      "blog_lingerie_study", "example_competitor_check")
@@ -2269,7 +2270,7 @@ The check pack has {counts['total']} checks. The free scan runs {counts['free']}
 ## Pages
 
 - [Scanner]({base}{url_for('index')}): run a free scan on any product page
-- [For agencies]({base}{url_for('agency_landing')}): white-label AI shopping audits for client stores
+- [Pricing]({base}/#pricing): free scan, $49 single audit, 5 and 10 page packs
 - [Sample report]({base}{url_for('sample_report')}): what a full report contains
 - [Leaderboard]({base}{url_for('leaderboard_page')}): scores of scanned stores
 - [AI agent traffic]({base}{url_for('agent_traffic_page')}): which AI agents visit online stores

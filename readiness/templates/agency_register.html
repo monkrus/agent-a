@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Create Agency Account — Agent-A</title>
+  <title>Create an account — Agent-A</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>
     .auth-card { max-width: 420px; margin: 4rem auto; }
@@ -44,15 +44,15 @@
 
   <div class="container">
     <div class="card auth-card">
-      <h1 style="font-size:1.15rem; margin-bottom:0.75rem;">Create Agency Account</h1>
+      <h1 style="font-size:1.15rem; margin-bottom:0.75rem;">Create an account</h1>
       {% if error %}
       <div class="error-msg">{{ error }}</div>
       {% endif %}
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
-          <label for="name">Agency name</label>
-          <input type="text" id="name" name="name" placeholder="Acme Digital Agency" required autofocus>
+          <label for="name">Your name or store name</label>
+          <input type="text" id="name" name="name" placeholder="Jane Smith or Example Store" required autofocus>
         </div>
         <div class="form-group">
           <label for="email">Email</label>

@@ -675,8 +675,7 @@
         <li style="padding:0.4rem 0;"><strong style="color:#818cf8;">White-label reports</strong> — branded PDF-ready reports you can share with clients or your dev team</li>
       </ul>
 
-      <p style="font-size:0.9rem; color:var(--text-muted); margin:0.5rem 0;">Full audits are available through agency accounts. Credit packs start at $199 for 10 scans.</p>
-      <a href="{{ url_for('agency_landing') }}" class="btn-pay" style="display:inline-block;text-decoration:none;text-align:center;">Create agency account</a>
+      <a href="{{ url_for('index') }}#pricing" class="btn-pay" style="display:inline-block;text-decoration:none;text-align:center;">See pricing</a>
       <p style="font-size:0.85rem; color:var(--text-muted); margin:0.75rem 0 0;">Separate check, not part of the audit: is AI recommending your brand? <a href="{{ url_for('example_competitor_check') }}" style="color:#a78bfa;">See a real example</a>.</p>
     </div>
     {% else %}
@@ -792,7 +791,7 @@
     lines.push('  - ' + {{ r.title | tojson }} + ' ({{ r.severity_if_fail }})');
     {% endfor %}
     lines.push('');
-    lines.push('Full details + fix recipes: agency accounts at ' + window.location.origin + '/agency');
+    lines.push('Full audit + fix recipes: ' + window.location.origin + '/#pricing');
     {% endif %}
     lines.push('');
     {% if agency_name %}

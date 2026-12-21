@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ agency.name }} — Agent-A Dashboard</title>
+  <title>Your account — Agent-A</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>
     .dash-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
@@ -155,7 +155,7 @@
     <!-- DELETE ACCOUNT -->
     <div class="card" style="border:1px solid rgba(239,68,68,0.3);">
       <h3 class="section-title" style="color:#f87171;">Delete account</h3>
-      <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.75rem;">Permanently delete this agency account, all scan history, and any remaining credits. This cannot be undone.</p>
+      <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.75rem;">Permanently delete this account, all scan history, and any remaining credits. This cannot be undone.</p>
       <form id="delete-account-form" action="{{ url_for('agency_delete') }}" method="post" style="display:inline;">
         <button type="button" id="delete-btn" style="padding:0.5rem 1.2rem;background:#991b1b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:0.9rem;">Delete account</button>
       </form>

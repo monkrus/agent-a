@@ -33,7 +33,7 @@ def _robots(resp):
     return resp.headers.get("X-Robots-Tag", "")
 
 
-@pytest.mark.parametrize("path", ["/", "/agency", "/sample-report", "/leaderboard",
+@pytest.mark.parametrize("path", ["/", "/sample-report", "/leaderboard",
                                   "/agent-traffic"])
 def test_marketing_pages_indexable_with_canonical(client, path):
     resp = client.get(path + "?utm_source=x")
@@ -89,14 +89,14 @@ def test_sitemap_lists_only_marketing_pages(client):
     resp = client.get("/sitemap.xml")
     assert resp.mimetype == "application/xml"
     locs = re.findall(r"<loc>(.*?)</loc>", resp.get_data(as_text=True))
-    assert locs[:11] == ["http://localhost/", "http://localhost/agency",
+    assert locs[:10] == ["http://localhost/",
                          "http://localhost/sample-report", "http://localhost/leaderboard",
                          "http://localhost/agent-traffic", "http://localhost/checks",
                          "http://localhost/how-it-compares", "http://localhost/blog",
                          "http://localhost/blog/ask-the-store-agent",
                          "http://localhost/blog/ai-lingerie-recommendations",
                          "http://localhost/example/competitor-check"]
-    check_locs = locs[11:]
+    check_locs = locs[10:]
     assert len(check_locs) == appmod._check_counts()["total"]
     assert all(re.fullmatch(r"http://localhost/checks/rdy-\d{3}", u) for u in check_locs)
     # no report pages in the sitemap
@@ -113,8 +113,8 @@ def test_llms_txt_uses_live_check_counts(client):
 def test_site_url_env_overrides_host(client, monkeypatch):
     monkeypatch.setenv("SITE_URL", "https://new.example/")
     assert "Sitemap: https://new.example/sitemap.xml" in client.get("/robots.txt").get_data(as_text=True)
-    assert '<link rel="canonical" href="https://new.example/agency">' in \
-        client.get("/agency").get_data(as_text=True)
+    assert '<link rel="canonical" href="https://new.example/sample-report">' in \
+        client.get("/sample-report").get_data(as_text=True)
     assert f'href="https://new.example/r/{FREE}"' in client.get(f"/r/{FREE}").get_data(as_text=True)
 
 
@@ -132,7 +132,7 @@ def test_non_production_blocks_everything(client, monkeypatch, env):
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     assert client.get("/robots.txt").get_data(as_text=True) == "User-agent: *\nDisallow: /\n"
-    for path in ("/", "/agency", f"/r/{FREE}"):
+    for path in ("/", "/sample-report", f"/r/{FREE}"):
         assert _robots(client.get(path)) == "noindex, nofollow"
 
 
