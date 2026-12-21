@@ -45,7 +45,7 @@ def _purchases(store):
 def _register(client, email, ip="1.2.3.4"):
     with client.session_transaction() as s:
         s["csrf_token"] = "test-csrf"
-    return client.post("/agency/register",
+    return client.post("/account/register",
                        data={"name": "Acme", "email": email, "password": "password123",
                              "csrf_token": "test-csrf"},
                        environ_base={"REMOTE_ADDR": ip})
@@ -107,7 +107,7 @@ class TestSignupCredit:
         assert appmod._signup_credit_allowed("8.8.8.8") is False
 
     def test_register_page_mentions_free_scan(self, store):
-        html = appmod.app.test_client().get("/agency/register").get_data(as_text=True)
+        html = appmod.app.test_client().get("/account/register").get_data(as_text=True)
         assert "first full scan is free" in html
 
 
@@ -189,7 +189,7 @@ class TestWebhook:
         with client.session_transaction() as s:
             s["agency_id"] = aid
         with patch("stripe.checkout.Session.retrieve", return_value=_CS()):
-            client.get("/agency/payment-success?session_id=cs_race")
+            client.get("/account/payment-success?session_id=cs_race")
         assert _credits(store, aid) == 10
         assert _purchases(store) == 1
 
@@ -215,7 +215,7 @@ class TestPricing:
         client = appmod.app.test_client()
         with client.session_transaction() as s:
             s["agency_id"] = aid
-        r = client.post("/agency/buy", data={"pack": "pack_25"})
+        r = client.post("/account/buy", data={"pack": "pack_25"})
         assert r.status_code == 400
         assert _credits(store, aid) == 0
 
@@ -226,7 +226,7 @@ class TestPricing:
         client = appmod.app.test_client()
         with client.session_transaction() as s:
             s["agency_id"] = aid
-        client.post("/agency/buy", data={"pack": "pages_5"})
+        client.post("/account/buy", data={"pack": "pages_5"})
         assert _credits(store, aid) == 5
 
     def test_old_pack_webhook_still_fulfils(self, store, monkeypatch):
@@ -243,7 +243,7 @@ class TestPricing:
         client = appmod.app.test_client()
         with client.session_transaction() as s:
             s["agency_id"] = aid
-        html = client.get("/agency/dashboard").get_data(as_text=True)
+        html = client.get("/account/dashboard").get_data(as_text=True)
         assert "$149" in html and "$249" in html
         assert "$399" not in html and "$999" not in html
         assert "$29.80/page" in html and "$24.90/page" in html
@@ -254,4 +254,13 @@ def test_dashboard_mentions_were_you_named(store):
     client = appmod.app.test_client()
     with client.session_transaction() as s:
         s["agency_id"] = aid
-    assert "within 3 business days" in client.get("/agency/dashboard").get_data(as_text=True)
+    assert "within 3 business days" in client.get("/account/dashboard").get_data(as_text=True)
+
+
+def test_dashboard_has_no_agency_text(store):
+    aid = _make_agency(store)
+    client = appmod.app.test_client()
+    with client.session_transaction() as s:
+        s["agency_id"] = aid
+    html = client.get("/account/dashboard").get_data(as_text=True)
+    assert "agenc" not in html.lower()

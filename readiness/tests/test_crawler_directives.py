@@ -60,7 +60,7 @@ def test_paid_and_agency_reports_noindex(client, sid):
         assert _robots(resp) == "noindex, nofollow"
 
 
-@pytest.mark.parametrize("path", [f"/results/{FREE}", "/agency/login", "/agency/register",
+@pytest.mark.parametrize("path", [f"/results/{FREE}", "/account/login", "/account/register",
                                   "/robots.txt", "/sitemap.xml", "/llms.txt"])
 def test_private_and_utility_pages_noindex(client, path):
     resp = client.get(path)

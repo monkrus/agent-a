@@ -103,9 +103,9 @@ Every check maps to one category of agent readiness (44 checks total: 34 static 
 - `ANTHROPIC_API_KEY` — required if SHOPPER=anthropic
 - `RENDER` — `playwright` enables headless browser fetch (optional, degrades gracefully)
 - `SCAN_N` — shopper runs per check (default: 5 web free tier, 10 CLI)
-- `PAID_SCAN_N` — shopper runs per check for paid/agency scans (default: 10 — marketing copy promises 10 visits)
-- `SIGNUP_CREDITS` — free credits on agency signup (default: 1; one grant per IP per 24h)
-- `STRIPE_WEBHOOK_SECRET` — signing secret for `/stripe/webhook`, which grants agency credits independently of the success redirect
+- `PAID_SCAN_N` — shopper runs per check for paid/account scans (default: 10 — marketing copy promises 10 visits)
+- `SIGNUP_CREDITS` — free credits on account signup (default: 1; one grant per IP per 24h)
+- `STRIPE_WEBHOOK_SECRET` — signing secret for `/stripe/webhook`, which grants account credits and records single $49 orders independently of the success redirect
 - `STRIPE_SECRET_KEY` — for all checkouts (single $49 audit and page packs use inline `price_data`; `STRIPE_PRICE_ID` is unused since Dec 2026)
 - `DEV_MODE` — set to `true` to enable demo unlock without Stripe (never in production)
 - `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` — for emailing reports after purchase
@@ -124,6 +124,14 @@ Every check maps to one category of agent readiness (44 checks total: 34 static 
 - `SITE_URL` — public origin for canonical/sitemap/robots URLs (default: request host); set after a domain move
 - `GOOGLE_SITE_VERIFICATION` — Search Console HTML-file name(s), comma-separated
 - `NOINDEX_ALL` — `1` noindexes everything; automatic on any Railway environment not named `production`
+
+## Accounts (no agencies, Dec 2026)
+
+Agencies are off. Store owners buy packs through **accounts** at `/account/...`
+(old `/agency/...` URLs 308-redirect there; `/agency` goes to `/#pricing`). White-label
+is removed: every report shows Agent-A branding. Internal names (`agency_*` tables,
+functions, endpoint names, `meta.agency_id`) are unchanged to avoid a DB migration.
+No visible page may say "agency" (`test_no_agency_anywhere_on_public_pages`).
 
 ## Known gaps and gotchas
 

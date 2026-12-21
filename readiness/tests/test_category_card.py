@@ -52,10 +52,12 @@ def test_no_card_for_other_category(client, tmp_path):
     assert HEADING not in _page(client, f"/r/{sid}")
 
 
-def test_no_card_on_white_label_share(client, tmp_path):
+def test_card_shown_on_account_scans(client, tmp_path):
+    """No white-label: account scans carry Agent-A content like any other."""
     sid = _scan(tmp_path, "aaaa00000003", "https://shop.example/products/lace-bra", category="lingerie",
                 agency_id=7, agency_name="Acme Digital", paid=True, tier="paid")
-    assert HEADING not in _page(client, f"/r/{sid}")
+    assert HEADING in _page(client, f"/r/{sid}")
+    assert HEADING in _page(client, f"/results/{sid}")
 
 
 def test_store_marked_when_listed(client, tmp_path):
@@ -71,13 +73,6 @@ def test_cta_makes_no_false_promise(client, tmp_path):
     card = html[html.index(HEADING):]
     assert "The full audit checks" not in card[:3000]
     assert "Get in touch" in card[:3000]
-
-
-def test_no_card_on_white_label_results(client, tmp_path):
-    sid = _scan(tmp_path, "aaaa00000006", "https://shop.example/products/lace-bra", category="lingerie",
-                agency_id=7, agency_name="Acme Digital", paid=True, tier="paid", shopper="anthropic")
-    html = _page(client, f"/results/{sid}")
-    assert HEADING not in html
 
 
 def test_malformed_study_never_breaks_pages(client, tmp_path, monkeypatch):

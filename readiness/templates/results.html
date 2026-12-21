@@ -175,7 +175,7 @@
     </div>
     {% endif %}
 
-    {% if study and not data.meta.agency_name and not data.meta.agency_id %}{% include "partials/category_card.html" %}{% endif %}
+    {% if study %}{% include "partials/category_card.html" %}{% endif %}
 
     <!-- ACCESS BLOCKED — primary finding -->
     {% if access_blocked %}
@@ -705,7 +705,7 @@
 
 
 
-    {% if not data.meta.agency_id and not agency_name %}
+    {% if not data.meta.agency_id %}
     <div class="card" style="border-left:4px solid #a78bfa;">
       <p style="margin:0;">Your "were you named?" check — whether AI assistants name your store when shoppers ask — arrives by email within 3 business days.</p>
     </div>
@@ -723,7 +723,7 @@
         <button onclick="document.querySelectorAll('details').forEach(function(d){d.setAttribute('open','')});setTimeout(function(){window.print()},100)" style="padding:0.6rem 1.5rem; border-radius:8px; border:2px solid #a78bfa; background:rgba(167,139,250,0.15); color:#a78bfa; font-size:0.9rem; cursor:pointer; font-weight:600;">Save as PDF</button>
         <a href="{{ url_for('share_trace', scan_id=data.scan_id) }}" style="padding:0.6rem 1.5rem; border-radius:8px; border:2px solid #60a5fa; background:rgba(96,165,250,0.15); color:#60a5fa; font-size:0.9rem; font-weight:600; text-decoration:none;">View agent screenshots</a>
         {% if data.meta.agency_id %}
-        {# Agency rescans are managed from the dashboard #}
+        {# Account rescans are managed from the dashboard #}
         {% else %}
         <form action="{{ url_for('rescan', scan_id=data.scan_id) }}" method="post" style="display:inline;">
           <button type="submit" style="padding:0.6rem 1.5rem; border-radius:8px; border:2px solid #22c55e; background:rgba(34,197,94,0.15); color:#22c55e; font-size:0.9rem; cursor:pointer; font-weight:600;">Re-scan this page</button>
@@ -742,11 +742,7 @@
     {% endif %}
 
     <footer>
-      {% if agency_name %}
-      <p>Report by {{ agency_name }}</p>
-      {% else %}
       <p>agent&#8209;a &middot; built by <a href="https://github.com/monkrus" style="color:var(--text-muted);">Sergei Stadnik</a></p>
-      {% endif %}
     </footer>
   </div>
 
@@ -806,11 +802,7 @@
     lines.push('Full audit + fix recipes: ' + window.location.origin + '/#pricing');
     {% endif %}
     lines.push('');
-    {% if agency_name %}
-    lines.push('Report by {{ agency_name }}');
-    {% else %}
     lines.push('Scanned by Agent-A — ' + window.location.origin);
-    {% endif %}
     navigator.clipboard.writeText(lines.join('\n')).then(function() {
       var btn = document.getElementById('copy-btn') || document.getElementById('copy-all-btn');
       var original = btn.textContent;

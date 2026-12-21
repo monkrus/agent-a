@@ -708,9 +708,17 @@ def index():
 
 @app.route("/agency")
 def agency_landing():
-    """Agencies are off (Dec 2026): old links land on the front-page pricing.
-    agency_landing.html is kept for when they're switched back on."""
+    """Old /agency links land on the front-page pricing."""
     return redirect(url_for("index") + "#pricing", 302)
+
+
+@app.route("/agency/<path:rest>", methods=["GET", "POST"])
+def agency_legacy(rest):
+    """Account pages moved from /agency/... to /account/... (Dec 2026).
+    308 keeps the method and body, so in-flight Stripe success redirects
+    and old bookmarks still work."""
+    qs = request.query_string.decode("utf-8", "replace")
+    return redirect("/account/" + rest + (("?" + qs) if qs else ""), 308)
 
 
 def _index_with_error(error, status=200):
@@ -1223,7 +1231,6 @@ def results(scan_id):
     send_msg = session.pop(f"send_msg_{scan_id}", None)
     payment_error = session.pop(f"payment_error_{scan_id}", None)
     access_blocked = any(r.get("gated") for r in data.get("results", []))
-    agency_name = data.get("meta", {}).get("agency_name", "")
     # Generate JSON-LD snippet if RDY-001 failed
     jsonld_snippet = _generate_jsonld_snippet(data) if not paid else None
     # Free-tier fix teaser: one real recipe for the highest-weighted failing check
@@ -1276,7 +1283,6 @@ def results(scan_id):
                            fix_first=fix_first,
                            journey_groups=journey_groups,
                            prev_scan=prev_scan,
-                           agency_name=agency_name,
                            single_state=("bought" if data.get("meta", {}).get("final_scan_id")
                                          or _single_purchase_for(scan_id)
                                          else _single_unavailable_reason()),
@@ -2278,7 +2284,7 @@ def llms_txt():
 
 > Tests how well AI shopping agents can read, extract from, interact with, and stay safe on a product page. Paste a product URL; get a readiness score with evidence for each check.
 
-The check pack has {counts['total']} checks. The free scan runs {counts['free']} of them; paid and agency scans add an AI shopper that extracts price, availability and policies over repeated runs, and browser-agent flows that try to add to cart and reach checkout.
+The check pack has {counts['total']} checks. The free scan runs {counts['free']} of them; paid scans add an AI shopper that extracts price, availability and policies over repeated runs, and browser-agent flows that try to add to cart and reach checkout.
 
 ## Pages
 
@@ -2378,7 +2384,7 @@ th{background:#f5f5f5}.n{text-align:right}</style>
 <tr><td>Visitors (daily uniques, summed)</td><td class="n">{{ s.visitor_days }}</td><td>last {{ s.days }} days</td></tr>
 <tr><td>Page views</td><td class="n">{{ s.views }}</td><td>last {{ s.days }} days</td></tr>
 <tr><td>Scans run (includes any counter seed)</td><td class="n">{{ s.total_scans }}</td><td>all time</td></tr>
-<tr><td>Agency accounts</td><td class="n">{{ s.agency_count }}</td><td>all time</td></tr>
+<tr><td>Accounts</td><td class="n">{{ s.agency_count }}</td><td>all time</td></tr>
 <tr><td>Credit purchases</td><td class="n">{{ s.purchase_count }}</td><td>all time</td></tr>
 </table>
 <h2>By day</h2>
@@ -2787,8 +2793,6 @@ def share(scan_id):
     has_traces = any(r.get("type") == "browser" and r.get("browser_result", {}).get("steps")
                      for r in results)
 
-    agency_name = data.get("meta", {}).get("agency_name", "")
-
     # Before/after: find previous scan of same URL
     prev_scan = _find_previous_scan(data.get("meta", {}).get("target", ""),
                                     data.get("scan_id", ""))
@@ -2802,7 +2806,6 @@ def share(scan_id):
                            is_full=_is_full_audit(data),
                            og_description=og_desc, og_image_url=og_image_url,
                            canonical_url=canonical_url,
-                           agency_name=agency_name,
                            prev_scan=prev_scan)
 
 
@@ -2891,16 +2894,13 @@ def share_trace(scan_id):
 
     canonical_url = _site_url() + url_for("share_trace", scan_id=scan_id)
 
-    agency_name = data.get("meta", {}).get("agency_name", "")
-
     return render_template("trace.html",
                            scan_id=scan_id, data=data, domain=domain,
                            flows=flows,
                            readable_score=scores["readable"],
                            shoppable_score=scores["shoppable"],
                            og_description=og_desc,
-                           canonical_url=canonical_url,
-                           agency_name=agency_name)
+                           canonical_url=canonical_url)
 
 
 @app.route("/r/<scan_id>/shot/<check_id>/<int:idx>.jpg")
@@ -3800,27 +3800,27 @@ def agency_required(f):
     return decorated
 
 
-@app.route("/agency/register", methods=["GET", "POST"])
+@app.route("/account/register", methods=["GET", "POST"])
 def agency_register():
     if session.get("agency_id"):
         return redirect(url_for("agency_dashboard"))
     if request.method == "GET":
-        return render_template("agency_register.html")
+        return render_template("account_register.html")
     if not _csrf_ok():
-        return render_template("agency_register.html",
+        return render_template("account_register.html",
                                error="Your session expired. Please try again."), 400
     if _check_send_limit(f"register:{request.remote_addr or 'unknown'}", max_sends=5):
-        return render_template("agency_register.html",
+        return render_template("account_register.html",
                                error="Too many sign-up attempts. Please try again later."), 429
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
     if not name or not email or not password:
-        return render_template("agency_register.html", error="All fields are required.")
+        return render_template("account_register.html", error="All fields are required.")
     if len(password) < 8:
-        return render_template("agency_register.html", error="Password must be at least 8 characters.")
+        return render_template("account_register.html", error="Password must be at least 8 characters.")
     if _get_agency_by_email(email):
-        return render_template("agency_register.html", error="An account with that email already exists.")
+        return render_template("account_register.html", error="An account with that email already exists.")
     api_key = f"aa_{secrets.token_hex(24)}"
     starting_credits = (SIGNUP_CREDITS if SIGNUP_CREDITS > 0
                         and _signup_credit_allowed(request.remote_addr or "unknown") else 0)
@@ -3838,37 +3838,37 @@ def agency_register():
     return redirect(url_for("agency_dashboard"))
 
 
-@app.route("/agency/login", methods=["GET", "POST"])
+@app.route("/account/login", methods=["GET", "POST"])
 def agency_login():
     if session.get("agency_id"):
         return redirect(url_for("agency_dashboard"))
     if request.method == "GET":
-        return render_template("agency_login.html")
+        return render_template("account_login.html")
     if not _csrf_ok():
-        return render_template("agency_login.html",
+        return render_template("account_login.html",
                                error="Your session expired. Please try again."), 400
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
     ip = request.remote_addr or "unknown"
     if _login_blocked(ip, email):
-        return render_template("agency_login.html",
+        return render_template("account_login.html",
                                error="Too many failed attempts. Please wait 15 minutes."), 429
     agency = _get_agency_by_email(email)
     if not agency or not check_password_hash(agency["password_hash"], password):
         _record_login_failure(ip, email)
-        return render_template("agency_login.html", error="Invalid email or password.")
+        return render_template("account_login.html", error="Invalid email or password.")
     session["agency_id"] = agency["id"]
     session["csrf_token"] = secrets.token_urlsafe(32)  # rotate on login
     return redirect(url_for("agency_dashboard"))
 
 
-@app.route("/agency/logout", methods=["POST"])
+@app.route("/account/logout", methods=["POST"])
 def agency_logout():
     session.pop("agency_id", None)
     return redirect(url_for("agency_login"))
 
 
-@app.route("/agency/delete", methods=["POST"])
+@app.route("/account/delete", methods=["POST"])
 @agency_required
 def agency_delete(agency):
     """Permanently delete an agency account and all its scan history."""
@@ -3884,7 +3884,7 @@ def agency_delete(agency):
     return redirect(url_for("agency_login"))
 
 
-@app.route("/agency/dashboard")
+@app.route("/account/dashboard")
 @agency_required
 def agency_dashboard(agency):
     scans = _get_agency_scans(agency["id"])
@@ -3892,11 +3892,11 @@ def agency_dashboard(agency):
         data = _load_scan(s["scan_id"])
         s["score"] = data.get("readiness_score") if data else None
     error = request.args.get("error")
-    return render_template("agency_dashboard.html", agency=agency, scans=scans,
+    return render_template("account_dashboard.html", agency=agency, scans=scans,
                            credit_packs=_visible_packs(), error=error)
 
 
-@app.route("/agency/scan", methods=["POST"])
+@app.route("/account/scan", methods=["POST"])
 @agency_required
 def agency_scan(agency):
     """Start a full (paid-tier) scan using 1 agency credit."""
@@ -3924,7 +3924,7 @@ def agency_scan(agency):
     return redirect(url_for("agency_processing", scan_id=scan_id))
 
 
-@app.route("/agency/processing/<scan_id>")
+@app.route("/account/processing/<scan_id>")
 @agency_required
 def agency_processing(agency, scan_id):
     data = _load_scan(scan_id)
@@ -3948,7 +3948,7 @@ def agency_processing(agency, scan_id):
     return render_template("processing.html", scan_id=scan_id, target=target, is_agency=True)
 
 
-@app.route("/agency/buy", methods=["POST"])
+@app.route("/account/buy", methods=["POST"])
 @agency_required
 def agency_buy_credits(agency):
     """Create a Stripe checkout session for a credit pack."""
@@ -3985,7 +3985,7 @@ def agency_buy_credits(agency):
     return redirect(checkout_session.url, code=303)
 
 
-@app.route("/agency/payment-success")
+@app.route("/account/payment-success")
 @agency_required
 def agency_payment_success(agency):
     """Verify Stripe payment and add credits."""
@@ -4070,7 +4070,7 @@ def stripe_webhook():
     return jsonify({"received": True})
 
 
-@app.route("/agency/api-key")
+@app.route("/account/api-key")
 @agency_required
 def agency_api_key(agency):
     """Return the agency's API key (for copy/paste in dashboard)."""

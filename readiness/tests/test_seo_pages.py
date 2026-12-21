@@ -91,8 +91,8 @@ def test_shared_footer_links(client, path):
 
 
 def test_login_and_register_have_h1(client):
-    assert "<h1" in _html(client, "/agency/login")
-    assert "<h1" in _html(client, "/agency/register")
+    assert "<h1" in _html(client, "/account/login")
+    assert "<h1" in _html(client, "/account/register")
 
 
 def test_leaderboard_rows_server_rendered(client, monkeypatch):
@@ -259,19 +259,6 @@ def test_public_pages_share_one_nav(client):
         assert 'href="/checks"' in html and 'href="/blog"' in html, path
 
 
-def test_white_label_share_has_no_agent_a_tools(client, tmp_path):
-    scan = {"scan_id": "abababababab", "readiness_score": 70,
-            "meta": {"target": "https://shop.example/products/x", "n": 10, "tier": "paid",
-                     "paid": True, "agency_id": 7, "agency_name": "Acme Digital",
-                     "shopper": "anthropic", "timestamp": "2026-12-13T00:00:00"},
-            "results": []}
-    (tmp_path / "abababababab.json").write_text(json.dumps(scan))
-    html = _html(client, "/r/abababababab")
-    assert "Report by Acme Digital" in html
-    for leak in ("Compare Against a Competitor", "Embed Badge", "built by", "Run the free preview"):
-        assert leak not in html, leak
-
-
 _FAKE_STUDY = {
     "category": "lingerie", "model": "claude-sonnet-5-5", "location": "US", "run_date": "2026-12-15",
     "questions": ["Q one?", "Q two?"], "answers_total": 40, "answers_without_search": 11,
@@ -361,7 +348,7 @@ def _owner_free_scan(tmp_path, scan_id="cdcdcdcdcdcd"):
 def test_store_owner_pages_have_no_agency_wording(client, tmp_path):
     sid = _owner_free_scan(tmp_path)
     paths = ["/", "/sample-report", "/checks", "/leaderboard", "/how-it-compares", "/blog",
-             "/agent-traffic", "/agency/login", "/agency/register", "/llms.txt",
+             "/agent-traffic", "/account/login", "/account/register", "/llms.txt",
              f"/results/{sid}", f"/r/{sid}"]
     paths.append("/checks/" + appmod._public_checks()[-1]["slug"])
     for path in paths:
@@ -378,17 +365,17 @@ def test_agency_page_redirects_to_pricing(client):
 
 def test_sitemap_has_no_agency_page(client):
     sm = client.get("/sitemap.xml").get_data(as_text=True)
-    assert "/agency<" not in sm and "/agency/" not in sm
+    assert "/agency<" not in sm and "/account/" not in sm
 
 
 def test_nav_has_log_in(client):
     html = _html(client, "/leaderboard")
-    assert '<a href="/agency/login" class="nav-cta">Log in</a>' in html
+    assert '<a href="/account/login" class="nav-cta">Log in</a>' in html
     assert 'href="/#pricing"' in html
 
 
 def test_register_asks_for_name_or_store(client):
-    html = _html(client, "/agency/register")
+    html = _html(client, "/account/register")
     assert "Your name or store name" in html and "Create an account" in html
 
 
@@ -412,7 +399,7 @@ def test_front_page_pricing_cards(client, monkeypatch):
     pricing = _pricing(_html(client, "/"))
     for text in ("$0", "$49", "$149", "$249", "within 3 business days"):
         assert text in pricing, text
-    assert 'href="/agency/register"' in pricing
+    assert 'href="/account/register"' in pricing
     assert "Coming soon" not in pricing
 
 
@@ -421,7 +408,7 @@ def test_front_page_pricing_coming_soon_without_stripe(client, monkeypatch):
     monkeypatch.delenv("DEV_MODE", raising=False)
     pricing = _pricing(_html(client, "/"))
     assert "Coming soon" in pricing
-    assert "/agency/register" not in pricing
+    assert "/account/register" not in pricing
 
 
 def test_front_page_links_study(client):
@@ -431,3 +418,42 @@ def test_front_page_links_study(client):
 def test_hero_makes_no_all_assistants_claim(client):
     html = _html(client, "/")
     assert "AI assistants answer" not in html
+
+
+def test_reports_always_show_agent_a_branding(client, tmp_path):
+    """White-label is gone: even scans made under an agency name show Agent-A."""
+    scan = {"scan_id": "abababababab", "readiness_score": 70, "headline": "h",
+            "meta": {"target": "https://shop.example/products/x", "n": 10, "tier": "paid",
+                     "paid": True, "agency_id": 7, "agency_name": "Acme Digital",
+                     "shopper": "anthropic", "timestamp": "2026-12-13T00:00:00"},
+            "results": []}
+    (tmp_path / "abababababab.json").write_text(json.dumps(scan))
+    for path in ("/r/abababababab", "/r/abababababab/trace", "/results/abababababab"):
+        html = _html(client, path)
+        assert "Acme Digital" not in html and "Report by" not in html, path
+    share = _html(client, "/r/abababababab")
+    assert 'class="footer-links"' in share
+    assert "Run a free scan" in share
+
+
+def test_no_agency_anywhere_on_public_pages(client, tmp_path):
+    sid = _owner_free_scan(tmp_path)
+    for path in ("/", "/sample-report", "/checks", "/leaderboard", "/how-it-compares",
+                 "/blog", "/agent-traffic", "/account/login", "/account/register",
+                 "/llms.txt", f"/results/{sid}", f"/r/{sid}"):
+        assert "agenc" not in _html(client, path).lower(), path
+
+
+def test_account_urls(client):
+    assert client.get("/account/login").status_code == 200
+    assert client.get("/account/register").status_code == 200
+    r = client.get("/agency/login")
+    assert r.status_code == 308 and r.headers["Location"].endswith("/account/login")
+    r = client.get("/agency/payment-success?session_id=cs_1")
+    assert r.status_code == 308 and r.headers["Location"].endswith("/account/payment-success?session_id=cs_1")
+    r = client.post("/agency/buy", data={"pack": "pages_5"})
+    assert r.status_code == 308 and r.headers["Location"].endswith("/account/buy")
+
+
+def test_agency_landing_template_removed():
+    assert not (pathlib.Path(appmod.__file__).parent / "templates" / "agency_landing.html").exists()

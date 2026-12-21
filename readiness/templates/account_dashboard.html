@@ -56,9 +56,9 @@
       cursor: pointer; }
     .copy-btn:hover { color: var(--text); border-color: var(--accent); }
 
-    .nav-agency { display: flex; align-items: center; gap: 1rem; }
-    .nav-agency a { font-size: 0.85rem; color: var(--text-muted); text-decoration: none; }
-    .nav-agency a:hover { color: var(--text); }
+    .nav-account { display: flex; align-items: center; gap: 1rem; }
+    .nav-account a { font-size: 0.85rem; color: var(--text-muted); text-decoration: none; }
+    .nav-account a:hover { color: var(--text); }
   </style>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 </head>
@@ -68,7 +68,7 @@
       <div class="nav-links">
         <a href="/" class="nav-brand">Agent&#8209;A</a>
       </div>
-      <div class="nav-agency">
+      <div class="nav-account">
         <span style="font-size:0.85rem; color:var(--text-muted);">{{ agency.name }}</span>
         <form method="post" action="{{ url_for('agency_logout') }}" style="display:inline;margin:0;"><button type="submit" style="background:none;border:none;color:inherit;cursor:pointer;font:inherit;padding:0;text-decoration:underline;">Sign out</button></form>
       </div>

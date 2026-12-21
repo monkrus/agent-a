@@ -96,7 +96,7 @@
       </div>
     </div>
 
-    {% if study and not agency_name %}{% include "partials/category_card.html" %}{% endif %}
+    {% if study %}{% include "partials/category_card.html" %}{% endif %}
 
     <!-- Before/after comparison -->
     {# Only compare like with like: a free preview (fewer checks) vs a full audit is not a score change. #}
@@ -183,7 +183,7 @@
     </div>
     {% endif %}
 
-    {% if not agency_name %}{# Agent-A tools stay out of white-label reports #}
+    
     <!-- Competitor comparison -->
     <div class="card">
       <h2>Compare Against a Competitor</h2>
@@ -226,7 +226,7 @@
       </div>
     </div>
 
-    {% endif %}
+    
     <!-- Category bars -->
     <div class="card">
       <h2>Score Breakdown</h2>
@@ -244,7 +244,7 @@
       {% endfor %}
     </div>
 
-    {% if not agency_name %}{# Agent-A tools stay out of white-label reports #}
+    
     <!-- Badge embed -->
     <div class="card">
       <h2>Embed Badge</h2>
@@ -259,7 +259,7 @@
       </div>
     </div>
 
-    {% endif %}
+    
     <!-- Share + CTA -->
     <div class="card no-print" style="text-align:center;">
       <button class="btn-share" onclick="copyShareLink()">Copy share link</button>
@@ -267,16 +267,14 @@
       <button class="btn-share" onclick="window.print()" style="margin-left:0.5rem;">Download PDF</button>
     </div>
 
-    {% if not agency_name %}
+    
     <div class="card paywall-card">
       <h2>Test Your Own Store</h2>
       <p>See if AI shopping agents can read your product pages, add to cart and reach checkout.</p>
-      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run the free preview</a>
+      <a href="{{ url_for('index') }}" class="btn-pay" style="display:inline-block; text-decoration:none;">Run a free scan</a>
     </div>
-    {% endif %}
-
-    {% if agency_name %}<footer><p>Report by {{ agency_name }}</p></footer>{% endif %}
-    {% if not agency_name %}{% include "_footer.html" %}{% endif %}
+    
+    {% include "_footer.html" %}
   </div>
 
   <script>

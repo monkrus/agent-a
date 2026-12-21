@@ -340,7 +340,7 @@ def test_account_scan_is_not_white_labelled(env):
     c = appmod.app.test_client()
     with c.session_transaction() as s:
         s["agency_id"] = 1
-    c.post("/agency/scan", data={"url": "https://shop.example/products/x"})
+    c.post("/account/scan", data={"url": "https://shop.example/products/x"})
     stubs = [json.loads(p.read_text()) for p in env.glob("*.json") if p.stem != SID]
     assert len(stubs) == 1
     assert stubs[0]["meta"].get("agency_id") == 1

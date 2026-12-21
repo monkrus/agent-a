@@ -194,11 +194,11 @@ def test_body_is_capped():
 def _login(c, email, pw, token="tok"):
     with c.session_transaction() as s:
         s["csrf_token"] = "tok"
-    return c.post("/agency/login", data={"email": email, "password": pw, "csrf_token": token})
+    return c.post("/account/login", data={"email": email, "password": pw, "csrf_token": token})
 
 
 def test_login_without_csrf_token_rejected(env):
-    r = appmod.app.test_client().post("/agency/login", data={"email": "a@x", "password": "p"})
+    r = appmod.app.test_client().post("/account/login", data={"email": "a@x", "password": "p"})
     assert r.status_code == 400
 
 
@@ -217,7 +217,7 @@ def test_login_throttled_after_repeated_failures(env):
 
 
 def test_logout_requires_post(env):
-    assert appmod.app.test_client().get("/agency/logout").status_code == 405
+    assert appmod.app.test_client().get("/account/logout").status_code == 405
 
 
 # ---- 9. resource limits ----------------------------------------------------------
