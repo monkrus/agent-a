@@ -150,7 +150,7 @@ checks:
     category: agent-interaction
     title: AI shoppers can select size and color
     detect: variant_selectors
-    expect: Size and color options use select, radio inputs, or labeled fieldsets.
+    expect: Size and color options use select, radio inputs, labeled fieldsets, or labeled ARIA radio groups.
     fail_if: Variant selection requires interacting with opaque JS widgets that agents can't parse.
     weight: 2
     severity_if_fail: medium

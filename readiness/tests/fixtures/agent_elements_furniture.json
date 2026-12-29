@@ -1,0 +1,402 @@
+[
+  {
+    "type": "button",
+    "selector": "#el-0-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-1-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-2-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-3-xxxxxxxxxxxxxxxxx",
+    "text": "tttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-4-xxxxxxxxxxxxx",
+    "text": "tttttttt",
+    "visible": true,
+    "locator_quality": "fragile",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-5-xxxxxxxxxxxxx",
+    "text": "tttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-6-xxxxxxxxxxxxxxxxxxxx",
+    "text": "tt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-7-xxxxxxxxxxxxxx",
+    "text": "ttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-8-xxxxxxxxxxxxxx",
+    "text": "ttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-9-xxxxxxxxxx",
+    "text": "ttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-10-xxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-11-xxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-12-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-13-xxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-14-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-15-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-16-xxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-17-xxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-18-xxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-19-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-20-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-21-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-22-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-23-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-24-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-25-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-26-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-27-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-28-xxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-29-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-30-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-31-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-32-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-33-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "[data-testid=\"pdp-atc-button\"]",
+    "text": "Add to cart $895",
+    "visible": true,
+    "locator_quality": "data-testid",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-35-xxxxxxxxxxxxx",
+    "text": "ttttttt",
+    "visible": true,
+    "locator_quality": "fragile",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-36-xxxxxxxxxxxxx",
+    "text": "ttttttttt",
+    "visible": true,
+    "locator_quality": "fragile",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-37-xxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-38-xxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-39-xxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-40-xxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-41-xxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-42-xxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-43-xxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-44-xxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-45-xxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-46-xxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-47-xxxxxxxxxxxxxxxxxxxxxxx",
+    "text": "tttttttttttttttttttttttttttttttttttttttttttttt",
+    "visible": true,
+    "locator_quality": "id",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-48-xxxxxxxxxxxxxxxxxxxx",
+    "text": "ttttttttttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  },
+  {
+    "type": "button",
+    "selector": "#el-49-xxxxxxxxxxxx",
+    "text": "ttttt",
+    "visible": true,
+    "locator_quality": "aria-label",
+    "disabled": false
+  }
+]

@@ -259,7 +259,7 @@ def _ask_agent(elements: list[dict], screenshot_b64: str, goal: str,
         for h in history:
             history_str += f"  Step {h['step']}: {h['action']} -> {h.get('result', 'ok')}\n"
 
-    elements_str = json.dumps(elements, indent=2)[:4000]
+    elements_str = _elements_for_prompt(elements)
 
     sys_prompt = (
         "You are an AI shopping agent interacting with a product page in a browser. "
@@ -314,6 +314,65 @@ def _ask_agent(elements: list[dict], screenshot_b64: str, goal: str,
         messages.append({"role": "assistant", "content": raw})
         messages.append({"role": "user", "content": _JSON_RETRY_PROMPT})
     return {"action": "fail", "reason": f"Could not parse agent response: {raw[:200]}"}
+
+
+PROMPT_ELEMENTS_MAX_CHARS = 9000
+_PRIORITY_TEXT = re.compile(r"add to (cart|bag|basket)|buy now|checkout|cart|bag", re.I)
+
+
+def _elements_for_prompt(elements: list[dict], max_chars: int = PROMPT_ELEMENTS_MAX_CHARS) -> str:
+    """Element list for the model: compact JSON, most useful elements first,
+    trimmed only between whole elements. The old indented dump cut at 4000
+    chars hid a store's real Add to cart button (#34 of 50) and the model
+    invented one (T15, Dec 2026)."""
+    def rank(e):
+        blob = f"{e.get('text', '')} {e.get('selector', '')} {e.get('label', '')}"
+        if e.get("type") == "button" and _PRIORITY_TEXT.search(blob):
+            return 0
+        if e.get("type") in ("select", "radio", "checkbox", "input") or "radio" in blob.lower():
+            return 1
+        if e.get("type") == "button":
+            return 2
+        return 3
+    ordered = sorted(enumerate(elements or []), key=lambda ie: (rank(ie[1]), ie[0]))
+    kept, size = [], 2
+    for _, e in ordered:
+        piece = json.dumps(e, separators=(",", ":"), ensure_ascii=False)
+        if size + len(piece) + 1 > max_chars:
+            continue
+        kept.append(e)
+        size += len(piece) + 1
+    return json.dumps(kept, separators=(",", ":"), ensure_ascii=False)
+
+
+REJECTED_SELECTOR = "rejected: selector not in the page's element list (agent error)"
+_SELECTOR_ACTIONS = ("click", "select", "type")
+
+
+def _norm_selector(sel: str) -> str:
+    return " ".join(str(sel or "").replace("'", '"').split())
+
+
+def _selector_offered(selector: str, elements: list[dict]) -> bool:
+    """True if the model's selector is one we showed it. The model sometimes
+    invents a plausible selector (T15); running it blames the page
+    for our agent's mistake."""
+    want = _norm_selector(selector)
+    return any(_norm_selector(e.get("selector")) == want for e in (elements or []))
+
+
+def _final_reason(steps: list[dict], success: bool) -> str:
+    """Final reason for a run. A failed run whose only failures were invented
+    selectors is our agent's error, labelled so the scorer returns UNKNOWN."""
+    last = steps[-1].get("reason", "") if steps else "no steps taken"
+    if success:
+        return last
+    invented = sum(1 for s in steps if s.get("result") == REJECTED_SELECTOR)
+    page_failures = sum(1 for s in steps if "failed" in str(s.get("result", "")))
+    if invented and not page_failures:
+        return ("Browser error: our agent chose selectors that are not on the page "
+                f"(invented selector, {invented} time(s)); not a finding about the store")
+    return last
 
 
 def _execute_action(page, action: dict) -> str:
@@ -447,6 +506,12 @@ def run_add_to_cart(url: str, timeout: int = 30) -> dict:
                     steps.append(step_record)
                     break
 
+                if (act in _SELECTOR_ACTIONS and elements
+                        and not _selector_offered(selector, elements)):
+                    step_record["result"] = REJECTED_SELECTOR
+                    steps.append(step_record)
+                    continue
+
                 result = _execute_action(page, action)
                 step_record["result"] = result
                 steps.append(step_record)
@@ -476,7 +541,7 @@ def run_add_to_cart(url: str, timeout: int = 30) -> dict:
             cart_verified = _verify_cart(page)
 
             success = any(s["action"] == "done" for s in steps)
-            final_reason = steps[-1].get("reason", "") if steps else "no steps taken"
+            final_reason = _final_reason(steps, success)
 
             # Run diagnostics on failure to explain WHY
             diagnostics = None
@@ -944,7 +1009,7 @@ def _ask_flow_agent(elements, screenshot_b64, goal, history, step,
             history_str += (f"  Step {h['step']}: {h['action']}"
                            f"({h.get('selector','')[:30]}) -> {h.get('result','')}\n")
 
-    elements_str = json.dumps(elements, indent=2)[:5000]
+    elements_str = _elements_for_prompt(elements)
     user_content = [
         {"type": "text", "text": (
             f"GOAL: {goal}\nSTEP: {step}/{max_steps}\n"
@@ -1072,6 +1137,12 @@ def _run_flow(start_url: str, goal: str, system_prompt: str,
                     steps.append(step_record)
                     break
 
+                if (act in _SELECTOR_ACTIONS and elements
+                        and not _selector_offered(selector, elements)):
+                    step_record["result"] = REJECTED_SELECTOR
+                    steps.append(step_record)
+                    continue
+
                 result = _execute_flow_action(pg, action)
                 step_record["result"] = result
                 steps.append(step_record)
@@ -1092,7 +1163,7 @@ def _run_flow(start_url: str, goal: str, system_prompt: str,
 
             verified = verify_fn(pg) if verify_fn else False
             success = any(s["action"] == "done" for s in steps)
-            final_reason = steps[-1].get("reason", "") if steps else "no steps taken"
+            final_reason = _final_reason(steps, success)
 
             diagnostics = None
             if not success:

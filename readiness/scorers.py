@@ -381,7 +381,22 @@ def static_variant_selectors(page):
     has_labeled = bool(_re.search(
         r'<(label|fieldset|legend)[^>]*>[^<]*(size|color|variant|option)', hl))
 
-    semantic_count = sum([has_select, has_radio, has_labeled])
+    # ARIA radio groups: <div role="radiogroup" aria-label=...> with named
+    # role="radio" options. Agents and screen readers read these as labeled
+    # radio buttons (seen on a furniture store, Dec 2026; T14).
+    _q = "[\"']"  # either quote
+    _named = "aria-label(?:ledby)?=" + _q + "[^\"']+"
+    has_aria_radio = bool(
+        _re.search("role=" + _q + "radiogroup" + _q + "[^>]*" + _named, hl)
+        or _re.search(_named + _q + "[^>]*role=" + _q + "radiogroup" + _q, hl)
+    ) and bool(
+        _re.search("role=" + _q + "radio" + _q + "[^>]*" + _named, hl)
+        or _re.search(_named + _q + "[^>]*role=" + _q + "radio" + _q, hl)
+    )
+    if has_aria_radio and not (has_select or has_radio or has_labeled):
+        return "PASS", "Variant options use labeled ARIA radio groups — agents can read and choose them."
+
+    semantic_count = sum([has_select, has_radio, has_labeled, has_aria_radio])
 
     if semantic_count >= 2:
         return "PASS", "Variant selectors use semantic HTML (select/radio with labels) — agents can choose options."
@@ -1859,7 +1874,7 @@ BROWSER = {
 
 _INTERNAL_ERROR_MARKERS = ("typeerror", "referenceerror", "nonetype", "attributeerror",
                            "keyerror", "indexerror", "target closed", "browser has been closed",
-                           "execution context was destroyed")
+                           "execution context was destroyed", "invented selector")
 
 
 def _is_internal_browser_error(result: dict) -> bool:
@@ -1878,7 +1893,8 @@ def _humanize_browser_error(raw: str) -> str:
     if "execution context was destroyed" in low:
         return "The page reloaded during the interaction and the agent lost its place."
     if "stuck:" in low and "times with no progress" in low:
-        return "The agent clicked the same button repeatedly but nothing happened — the page may require JavaScript interactions the agent cannot perform."
+        return ("The agent clicked the same button repeatedly and the page did not change. "
+                "Cause not determined from this run.")
     if "stuck: repeated" in low:
         return "The agent tried the same action multiple times but the page did not respond."
     if "timeout" in low and "exceeded" in low:
@@ -2173,12 +2189,18 @@ def _norm(s):
 
 _CONSISTENCY_FILLER = {"shipping", "delivery", "standard", "days", "day"}
 
+# Normalised forms of "the agent found nothing". Repeating one of these is
+# illegibility, not consistency, so it must never grade as PASS.
+# _norm turns "N/A" into "n a", hence both spellings.
+_NO_ANSWER = {"", "unknown", "n a", "na", "none", "not stated", "not specified",
+              "not mentioned", "not found", "not provided"}
+
 
 def _canon_answer(s):
     """Canonical form for consistency grading only: answers that mean the same
     thing compare equal ("Free" == "Free shipping" == "$0.00"; "30" == "30 days")."""
     t = _norm(s)
-    if t in ("", "unknown", "n/a", "none", "not stated"):
+    if t in _NO_ANSWER:
         return t
     if re.fullmatch(r"0+(\.0+)?", t.replace(" ", "")) or re.fullmatch(r"\$?0+(\.0+)?", str(s).strip()):
         return "free"
@@ -2346,7 +2368,7 @@ def grade_shopper(check, page, answers):
     shown = raw[modal].most_common(1)[0][0]
     # A modal answer of "unknown"/empty means the agent extracted nothing —
     # that's not consistency, it's illegibility.
-    if modal in ("", "unknown", "n/a", "none"):
+    if modal in _NO_ANSWER:
         return {"verdict": "FAIL", "pass_fraction": 0.0, "n": n,
                 "modal_answer": modal,
                 "detail": f"Agent consistently returned '{modal}' — page is illegible to agents, not consistent."}
