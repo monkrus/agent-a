@@ -259,12 +259,16 @@ def _increment_scan_count():
 
 
 def _get_scan_count() -> int:
-    conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
     try:
-        row = conn.execute("SELECT value FROM counters WHERE key = 'total_scans'").fetchone()
-        return row[0] if row else 0
-    finally:
-        conn.close()
+        conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
+        try:
+            row = conn.execute("SELECT value FROM counters WHERE key = 'total_scans'").fetchone()
+            return row[0] if row else 0
+        finally:
+            conn.close()
+    except _sqlite3.OperationalError as exc:
+        _log_db_locked("scan counter read", exc)
+        return 0
 
 _init_store()
 
@@ -448,17 +452,45 @@ def _check_counts():
 STATS_CACHE_TTL = 300  # recompute every 5 minutes
 
 
+_last_lock_log = [0.0]
+
+
+def _log_db_locked(where: str, exc: Exception) -> None:
+    """Log a sqlite lock with what every thread in this process was doing,
+    so the next lock shows who held it (Dec 2026 outage left no trace).
+    Stack dumps are rate-limited to one per minute."""
+    import sys as _sys
+    import threading as _th
+    import traceback as _tb
+    msg = f"sqlite {exc} in {where} (worker pid {os.getpid()})"
+    if _time.time() - _last_lock_log[0] < 60:
+        _logger.warning(msg)
+        return
+    _last_lock_log[0] = _time.time()
+    names = {t.ident: t.name for t in _th.enumerate()}
+    stacks = []
+    for ident, frame in _sys._current_frames().items():
+        stacks.append(f"--- thread {names.get(ident, ident)}\n"
+                      + "".join(_tb.format_stack(frame, limit=12)))
+    _logger.warning(msg + "\n" + "\n".join(stacks))
+
+
 def _scan_stats() -> dict:
-    """Compute live stats from all stored scans. Cached for 5 minutes in sqlite."""
+    """Compute live stats from all stored scans. Cached for 5 minutes in sqlite.
+    The cache is best-effort: a locked store must never break the front page
+    (it is the health-check path)."""
     now = _time.time()
     # Check sqlite cache first
-    conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
     try:
-        row = conn.execute("SELECT value, ts FROM stats_cache WHERE key = 'stats'").fetchone()
-        if row and now - row[1] < STATS_CACHE_TTL:
-            return json.loads(row[0])
-    finally:
-        conn.close()
+        conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
+        try:
+            row = conn.execute("SELECT value, ts FROM stats_cache WHERE key = 'stats'").fetchone()
+            if row and now - row[1] < STATS_CACHE_TTL:
+                return json.loads(row[0])
+        finally:
+            conn.close()
+    except _sqlite3.OperationalError as exc:
+        _log_db_locked("stats_cache read", exc)
 
     # Same population as the leaderboard: latest listable (public, readable
     # product-page) scan per store, so the homepage and leaderboard agree.
@@ -476,14 +508,17 @@ def _scan_stats() -> dict:
     pct = round(100 * failing / total) if total else 0
 
     stats = {"total_brands": total, "failing_pct": pct}
-    conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
     try:
-        conn.execute("""INSERT INTO stats_cache (key, value, ts) VALUES ('stats', ?, ?)
-                        ON CONFLICT(key) DO UPDATE SET value = ?, ts = ?""",
-                     (json.dumps(stats), now, json.dumps(stats), now))
-        conn.commit()
-    finally:
-        conn.close()
+        conn = _sqlite3.connect(str(_STORE_PATH), timeout=5)
+        try:
+            conn.execute("""INSERT INTO stats_cache (key, value, ts) VALUES ('stats', ?, ?)
+                            ON CONFLICT(key) DO UPDATE SET value = ?, ts = ?""",
+                         (json.dumps(stats), now, json.dumps(stats), now))
+            conn.commit()
+        finally:
+            conn.close()
+    except _sqlite3.OperationalError as exc:
+        _log_db_locked("stats_cache write", exc)
     return stats
 
 
